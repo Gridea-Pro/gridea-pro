@@ -373,6 +373,9 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 	g, gCtx := errgroup.WithContext(ctx)
 	g.SetLimit(runtime.NumCPU())
 
+	// 推荐阅读依赖全站文章，渲染各篇前一次算好
+	s.pageRenderer.SetRelatedPosts(computeRelatedPosts(templateData.Posts))
+
 	for _, post := range posts {
 		if !post.Published {
 			continue

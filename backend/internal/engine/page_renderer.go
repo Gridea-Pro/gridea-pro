@@ -25,6 +25,9 @@ type PageRenderer struct {
 	postProcessor *HtmlPostProcessor
 	manifest      *RenderManifest
 
+	// 推荐阅读：每次构建前由 SetRelatedPosts 整体替换，渲染文章时只读
+	related map[string][]template.SimplePostView
+
 	// 面向用户的渲染警告。渲染子任务之间是并发的，累积时需要加锁。
 	warnMu   sync.Mutex
 	warnings []string
@@ -108,6 +111,11 @@ func (r *PageRenderer) SetPostProcessor(pp *HtmlPostProcessor) {
 }
 
 // SetManifest 设置渲染产物跟踪器
+// SetRelatedPosts 设置本次构建的推荐阅读结果（fileName → 推荐列表）。须在并发渲染文章前调用。
+func (r *PageRenderer) SetRelatedPosts(related map[string][]template.SimplePostView) {
+	r.related = related
+}
+
 func (r *PageRenderer) SetManifest(m *RenderManifest) {
 	r.manifest = m
 }
@@ -329,8 +337,9 @@ func (r *PageRenderer) RenderPost(ctx context.Context, buildDir string, post dom
 		}
 	}
 
-	// 仅普通文章计算上一篇/下一篇
+	// 仅普通文章计算上一篇/下一篇与推荐阅读
 	if !isSpecialPage {
+		postData.Post.RelatedPosts = r.related[post.FileName]
 		visiblePosts := getVisiblePosts(baseData.Posts)
 		for i, pv := range visiblePosts {
 			if pv.FileName == post.FileName {

@@ -103,6 +103,8 @@ type SimplePostView struct {
 	Link     string `json:"link"`
 	FileName string `json:"fileName"`
 	Feature  string `json:"feature"`
+	// DateFormat 仅推荐阅读填充（上一篇/下一篇为空）
+	DateFormat string `json:"dateFormat,omitempty"`
 }
 
 // PostView 文章视图
@@ -130,6 +132,8 @@ type PostView struct {
 	Toc             template.HTML   `json:"toc"` // 目录 HTML，不会被转义
 	NextPost        *SimplePostView `json:"nextPost"`
 	PrevPost        *SimplePostView `json:"prevPost"`
+	// RelatedPosts 推荐阅读：按内容相似度算出的相关文章（最多 4 篇，可能为空），见 engine/related_posts.go
+	RelatedPosts []SimplePostView `json:"relatedPosts"`
 }
 
 // PostStats 文章统计
