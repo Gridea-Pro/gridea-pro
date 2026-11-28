@@ -7,6 +7,7 @@ import (
 	"gridea-pro/backend/internal/domain"
 	"gridea-pro/backend/internal/service"
 	"gridea-pro/backend/internal/utils"
+	"strings"
 	"sync/atomic"
 	"time"
 )
@@ -36,6 +37,7 @@ type PostDashboardDTO struct {
 type PostForm struct {
 	ID               string          `json:"id"`
 	Title            string          `json:"title"`
+	Description      string          `json:"description"`
 	CreatedAt        string          `json:"createdAt"`
 	Tags             []string        `json:"tags"`
 	TagIDs           []string        `json:"tagIds"`
@@ -181,6 +183,7 @@ func (f *PostFacade) mapFormToPost(form PostForm) (*domain.Post, error) {
 	return &domain.Post{
 		ID:               form.ID,
 		Title:            form.Title,
+		Description:      strings.TrimSpace(form.Description),
 		CreatedAt:        parsedDate,
 		Tags:             form.Tags,
 		TagIDs:           form.TagIDs,

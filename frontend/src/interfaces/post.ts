@@ -1,6 +1,7 @@
 export interface IPost {
   id: string
   title: string
+  description?: string      // SEO 描述
   createdAt: string
   updatedAt?: string        // 最后修改时间
   published: boolean

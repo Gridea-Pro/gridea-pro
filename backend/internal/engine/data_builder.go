@@ -629,7 +629,7 @@ func (b *TemplateDataBuilder) convertPost(post domain.Post, config domain.ThemeC
 		FileName:        post.FileName,
 		Content:         htmlTemplate.HTML(contentHTML),
 		Abstract:        htmlTemplate.HTML(abstractHTML),
-		Description:     "",
+		Description:     post.Description,
 		Link:            link,
 		Feature:         post.Feature,
 		CreatedAt:       postDate,

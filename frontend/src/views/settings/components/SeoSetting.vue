@@ -46,6 +46,21 @@
               <div v-if="field.desc" class="text-xs text-muted-foreground">{{ field.desc }}</div>
             </template>
 
+            <!-- 分类多选（按 slug 存） -->
+            <template v-else-if="field.type === 'category-multi'">
+              <label class="block text-sm font-medium text-foreground">{{ field.label }}</label>
+              <div v-if="siteStore.site.categories.length" class="flex flex-wrap gap-x-5 gap-y-2 max-w-sm">
+                <label v-for="c in siteStore.site.categories" :key="c.id"
+                  class="flex items-center gap-2 text-sm text-foreground cursor-pointer">
+                  <Checkbox :checked="(form[field.name] || []).includes(c.slug)"
+                    @update:checked="(v: boolean) => toggleSlug(field.name, c.slug, v)" />
+                  {{ c.name }}
+                </label>
+              </div>
+              <div v-else class="text-xs text-muted-foreground">{{ t('settings.seo.llmsTxtOptionalEmpty') }}</div>
+              <div v-if="field.desc" class="text-xs text-muted-foreground">{{ field.desc }}</div>
+            </template>
+
             <!-- Picture Upload -->
             <template v-else-if="field.type === 'picture-upload'">
               <label class="block text-sm font-medium text-foreground">{{ field.label }}</label>
@@ -100,6 +115,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { Checkbox } from '@/components/ui/checkbox'
 import { GetSeoSetting, SaveSeoSettingFromFrontend } from '@/wailsjs/go/facade/SeoSettingFacade'
 import { UploadThemeCustomConfigImage } from '@/wailsjs/go/facade/ThemeFacade'
 import { domain } from '@/wailsjs/go/models'
@@ -108,7 +124,7 @@ import { useSiteStore } from '@/stores/site'
 const { t } = useI18n()
 const siteStore = useSiteStore()
 
-type FieldType = 'switch' | 'input' | 'textarea' | 'picture-upload'
+type FieldType = 'switch' | 'input' | 'textarea' | 'picture-upload' | 'category-multi'
 interface FieldDef {
   group: string
   name: string
@@ -131,6 +147,12 @@ const groups = computed(() => [
 
 const fields = computed<FieldDef[]>(() => [
   // —— 基础 SEO ——
+  { group: 'basic', name: 'homeTitle', type: 'input',
+    label: t('settings.seo.homeTitle'), placeholder: t('settings.seo.homeTitlePlaceholder'),
+    desc: t('settings.seo.homeTitleDesc') },
+  { group: 'basic', name: 'metaDescription', type: 'textarea', rows: 3,
+    label: t('settings.seo.metaDescription'), placeholder: t('settings.seo.metaDescriptionPlaceholder'),
+    desc: t('settings.seo.metaDescriptionDesc') },
   { group: 'basic', name: 'metaKeywords', type: 'input',
     label: t('settings.seo.metaKeywords'), placeholder: t('settings.seo.metaKeywordsPlaceholder'),
     desc: t('settings.seo.metaKeywordsDesc') },
@@ -191,6 +213,13 @@ const fields = computed<FieldDef[]>(() => [
   { group: 'indexing', name: 'robotsCustom', type: 'textarea', rows: 6,
     label: t('settings.seo.robotsCustom'), placeholder: t('settings.seo.robotsCustomPlaceholder'),
     desc: t('settings.seo.robotsCustomDesc') },
+  { group: 'indexing', name: 'llmsTxtEnabled', type: 'switch',
+    label: t('settings.seo.llmsTxtEnabled'), desc: t('settings.seo.llmsTxtEnabledDesc') },
+  { group: 'indexing', name: 'llmsTxtExtra', type: 'textarea', rows: 8,
+    label: t('settings.seo.llmsTxtExtra'), placeholder: t('settings.seo.llmsTxtExtraPlaceholder'),
+    desc: t('settings.seo.llmsTxtExtraDesc') },
+  { group: 'indexing', name: 'llmsTxtOptionalCategories', type: 'category-multi',
+    label: t('settings.seo.llmsTxtOptional'), desc: t('settings.seo.llmsTxtOptionalDesc') },
 
   // —— 自定义代码 ——
   { group: 'custom', name: 'customHeadCode', type: 'textarea',
@@ -208,6 +237,8 @@ const activeGroup = ref('basic')
 const activeFields = computed(() => fields.value.filter(f => f.group === activeGroup.value))
 
 const form = reactive<Record<string, any>>({
+  homeTitle: '',
+  metaDescription: '',
   metaKeywords: '',
   enableCanonicalURL: false,
   ogDefaultImage: '',
@@ -229,6 +260,9 @@ const form = reactive<Record<string, any>>({
   sitemapEnabled: false,
   robotsEnabled: false,
   robotsCustom: '',
+  llmsTxtEnabled: true,
+  llmsTxtExtra: '',
+  llmsTxtOptionalCategories: [] as string[],
   customHeadCode: '',
   customBodyStartCode: '',
   customBodyEndCode: '',
@@ -268,6 +302,12 @@ const submit = async () => {
     console.error(e)
     toast.error(t('settings.seo.saveFailed'))
   }
+}
+
+const toggleSlug = (name: string, slug: string, on: boolean) => {
+  const list: string[] = (form[name] || []).filter((s: string) => s !== slug)
+  if (on) list.push(slug)
+  form[name] = list
 }
 
 // Picture upload helpers（参照 CustomSetting.vue 的实现）

@@ -42,7 +42,8 @@ func (r *seoSettingRepository) loadIfNeeded() error {
 	}
 
 	settingPath := filepath.Join(r.appDir, "config", "seo_setting.json")
-	var setting domain.SeoSetting
+	// 先填默认值再覆盖：旧版本保存的配置里没有的新字段，按默认值生效（如 llms.txt 默认开启）
+	setting := domain.DefaultSeoSetting()
 	if err := LoadJSONFile(settingPath, &setting); err != nil {
 		// 文件不存在：合法初始状态，锁进 cache。
 		if errors.Is(err, fs.ErrNotExist) {

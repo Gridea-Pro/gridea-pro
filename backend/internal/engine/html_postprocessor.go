@@ -20,6 +20,7 @@ type HtmlPostProcessor struct {
 	siteDesc     string
 	language     string
 	avatar       string // 站点头像 URL，用作 og:image / JSON-LD logo 的兜底
+	author       string // 文章作者名（站点设置的 siteAuthor），为空时回退到站点名
 	themeName    string
 	themeVersion string
 	katexEnabled bool // 是否自动给含公式的页面注入 KaTeX CSS link
@@ -47,6 +48,12 @@ func NewHtmlPostProcessor(seo *domain.SeoSetting, cdn *domain.CdnSetting, pwa *d
 // pageURL: 当前页面的相对 URL（如 "/" 、"/post/hello/"）
 // post: 文章页时传入当前文章数据，其他页传 nil
 func (p *HtmlPostProcessor) Process(html, pageType, pageURL string, post *template.PostView) string {
+	return p.ProcessPage(html, pageType, pageURL, post, "")
+}
+
+// ProcessPage 同 Process，desc 非空时作为该页的 meta description（列表类页面按内容生成，见 page_description.go），
+// 为空时文章页取文章摘要、其余页取站点描述。
+func (p *HtmlPostProcessor) ProcessPage(html, pageType, pageURL string, post *template.PostView, desc string) string {
 	if p == nil {
 		return html
 	}
@@ -54,8 +61,13 @@ func (p *HtmlPostProcessor) Process(html, pageType, pageURL string, post *templa
 	// Generator meta 注入（无开关，始终注入）
 	html = p.injectGenerator(html)
 
+	// 首页标题：SEO 设置里填了就替换主题模板的 <title>
+	if p.isHome(pageType, pageURL) {
+		html = p.replaceTitle(html, p.homeTitle())
+	}
+
 	// SEO 注入
-	html = p.injectSeo(html, pageType, pageURL, post)
+	html = p.injectSeo(html, pageType, pageURL, post, desc)
 
 	// PWA meta 标签注入
 	html = p.injectPwa(html)
@@ -133,7 +145,7 @@ func (p *HtmlPostProcessor) injectGenerator(html string) string {
 }
 
 // injectSeo 在 </head> 前插入 SEO 相关标签
-func (p *HtmlPostProcessor) injectSeo(html, pageType, pageURL string, post *template.PostView) string {
+func (p *HtmlPostProcessor) injectSeo(html, pageType, pageURL string, post *template.PostView, pageDesc string) string {
 	if p.seoSetting == nil {
 		return html
 	}
@@ -142,24 +154,13 @@ func (p *HtmlPostProcessor) injectSeo(html, pageType, pageURL string, post *temp
 
 	fullURL := strings.TrimRight(p.domain, "/") + pageURL
 
-	// Meta Description：post.Description → post.Abstract → 内容前 160 字 → 站点描述
-	description := p.siteDesc
+	// Meta Description：文章页 post.Description → post.Abstract → 内容前 160 字；
+	// 列表类页面用按内容生成的描述；其余（首页、404）用 SEO 站点描述 → 站点描述
+	description := p.seoDesc()
 	if post != nil && pageType == "post" {
-		switch {
-		case post.Description != "":
-			description = post.Description
-		case post.Abstract != "":
-			if plain := strings.TrimSpace(stripHTML(string(post.Abstract))); plain != "" {
-				description = plain
-			}
-		default:
-			plain := stripHTML(string(post.Content))
-			if len([]rune(plain)) > 160 {
-				description = string([]rune(plain)[:160])
-			} else {
-				description = plain
-			}
-		}
+		description = postDescription(post)
+	} else if pageDesc != "" {
+		description = pageDesc
 	}
 	if description != "" {
 		sb.WriteString(fmt.Sprintf(`<meta name="description" content="%s">`+"\n", escapeAttr(description)))
@@ -182,7 +183,11 @@ func (p *HtmlPostProcessor) injectSeo(html, pageType, pageURL string, post *temp
 
 	// Open Graph + Twitter Card
 	if p.seoSetting.EnableOpenGraph {
-		sb.WriteString(p.buildOpenGraph(pageType, fullURL, post, description))
+		title := p.siteName
+		if t := p.homeTitle(); t != "" && p.isHome(pageType, pageURL) {
+			title = t
+		}
+		sb.WriteString(p.buildOpenGraph(pageType, fullURL, post, description, title))
 	}
 
 	// Google Analytics
@@ -193,7 +198,8 @@ func (p *HtmlPostProcessor) injectSeo(html, pageType, pageURL string, post *temp
 	}
 
 	// 站长平台验证 meta
-	if p.seoSetting.GoogleSearchConsoleCode != "" {
+	// 用户填的若是 HTML 文件验证的文件名（googleXXXX.html），由 SeoGenerator 生成验证文件，这里不输出无效的 meta
+	if code := strings.TrimSpace(p.seoSetting.GoogleSearchConsoleCode); code != "" && GoogleVerificationFileName(code) == "" {
 		sb.WriteString(fmt.Sprintf(`<meta name="google-site-verification" content="%s">`+"\n", escapeAttr(p.seoSetting.GoogleSearchConsoleCode)))
 	}
 	if p.seoSetting.BingVerificationCode != "" {
@@ -314,16 +320,16 @@ func (p *HtmlPostProcessor) buildJsonLD(pageType, fullURL string, post *template
 			"description", description,
 		}
 		if post.Feature != "" {
-			pairs = append(pairs, "image", post.Feature)
+			pairs = append(pairs, "image", p.absURL(post.Feature))
 		}
 		publisher := map[string]any{"@type": "Organization", "name": p.siteName}
 		if p.avatar != "" {
-			publisher["logo"] = map[string]any{"@type": "ImageObject", "url": p.avatar}
+			publisher["logo"] = map[string]any{"@type": "ImageObject", "url": p.absURL(p.avatar)}
 		}
 		pairs = append(pairs,
 			"datePublished", post.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 			"dateModified", post.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
-			"author", map[string]any{"@type": "Person", "name": p.siteName},
+			"author", p.authorJSON(),
 			"publisher", publisher,
 		)
 		fmt.Fprintf(&sb, "<script type=\"application/ld+json\">%s</script>\n", orderedJSON(pairs...))
@@ -346,7 +352,7 @@ func (p *HtmlPostProcessor) buildJsonLD(pageType, fullURL string, post *template
 			"@type", "WebSite",
 			"name", p.siteName,
 			"url", p.domain,
-			"description", p.siteDesc,
+			"description", p.seoDesc(),
 			"potentialAction", map[string]any{
 				"@type":       "SearchAction",
 				"target":      strings.TrimRight(p.domain, "/") + "/search?q={search_term_string}",
@@ -360,10 +366,11 @@ func (p *HtmlPostProcessor) buildJsonLD(pageType, fullURL string, post *template
 }
 
 // buildOpenGraph 生成 Open Graph 和 Twitter Card 标签
-func (p *HtmlPostProcessor) buildOpenGraph(pageType, fullURL string, post *template.PostView, description string) string {
+// siteTitle 是非文章页的 og:title / twitter:title（首页可由 SEO 设置的首页标题覆盖）。
+func (p *HtmlPostProcessor) buildOpenGraph(pageType, fullURL string, post *template.PostView, description, siteTitle string) string {
 	var sb strings.Builder
 
-	title := p.siteName
+	title := siteTitle
 	ogType := "website"
 	// 图片优先级：文章特色图 → SEO 设置默认图 → 站点头像
 	image := ""
@@ -380,6 +387,8 @@ func (p *HtmlPostProcessor) buildOpenGraph(pageType, fullURL string, post *templ
 			image = post.Feature
 		}
 	}
+
+	image = p.absURL(image)
 
 	sb.WriteString(fmt.Sprintf(`<meta property="og:title" content="%s">`+"\n", escapeAttr(title)))
 	sb.WriteString(fmt.Sprintf(`<meta property="og:description" content="%s">`+"\n", escapeAttr(description)))
@@ -484,6 +493,35 @@ func (p *HtmlPostProcessor) buildCdnBase() string {
 	}
 }
 
+// SetAuthor 设置 JSON-LD 中文章作者的名字。博客名与作者名常常不同（如博客「述尔」、作者「Eliauk」），
+// 不应再把站点名当作者名输出。
+func (p *HtmlPostProcessor) SetAuthor(name string) {
+	p.author = strings.TrimSpace(name)
+}
+
+// absURL 把站内相对路径（如 /post-images/a.webp）补全为带域名的绝对地址。
+// og:image、twitter:image、JSON-LD 的 image/logo 必须是绝对 URL，社交平台和搜索引擎不解析相对路径。
+// 已是 http(s):// 或协议相对（//cdn...）的地址原样返回；未配置域名时无法补全，也原样返回。
+func (p *HtmlPostProcessor) absURL(u string) string {
+	if u == "" || p.domain == "" || strings.HasPrefix(u, "//") || strings.Contains(u, "://") {
+		return u
+	}
+	return strings.TrimRight(p.domain, "/") + "/" + strings.TrimLeft(u, "/")
+}
+
+// authorJSON 文章作者的 Person 对象：名字取 siteAuthor，未设置时回退到站点名；附站点地址便于搜索引擎归并作者实体。
+func (p *HtmlPostProcessor) authorJSON() map[string]any {
+	name := p.author
+	if name == "" {
+		name = p.siteName
+	}
+	author := map[string]any{"@type": "Person", "name": name}
+	if p.domain != "" {
+		author["url"] = strings.TrimRight(p.domain, "/") + "/"
+	}
+	return author
+}
+
 // escapeAttr 转义 HTML 属性值中的特殊字符
 func escapeAttr(s string) string {
 	s = strings.ReplaceAll(s, `&`, `&amp;`)
@@ -559,4 +597,63 @@ func stripHTML(s string) string {
 	// 压缩连续空白
 	result = strings.Join(strings.Fields(result), " ")
 	return strings.TrimSpace(result)
+}
+
+// seoDesc 返回给搜索引擎用的站点描述：SEO 设置里的 MetaDescription 优先，为空时回退到站点描述。
+func (p *HtmlPostProcessor) seoDesc() string {
+	if p.seoSetting != nil {
+		if d := strings.TrimSpace(p.seoSetting.MetaDescription); d != "" {
+			return d
+		}
+	}
+	return p.siteDesc
+}
+
+// homeTitle 返回 SEO 设置里的首页标题，未设置时为空。
+func (p *HtmlPostProcessor) homeTitle() string {
+	if p.seoSetting == nil {
+		return ""
+	}
+	return strings.TrimSpace(p.seoSetting.HomeTitle)
+}
+
+// isHome 只认首页第一页；分页（/page/2/）保留主题自己的标题。
+func (p *HtmlPostProcessor) isHome(pageType, pageURL string) bool {
+	return pageType == "index" && (pageURL == "/" || pageURL == "")
+}
+
+// replaceTitle 替换 <head> 里第一个 <title> 的内容；title 为空或页面没有 <title> 时原样返回。
+func (p *HtmlPostProcessor) replaceTitle(html, title string) string {
+	if title == "" {
+		return html
+	}
+	lower := strings.ToLower(html)
+	start := strings.Index(lower, "<title")
+	if start == -1 {
+		return html
+	}
+	open := strings.Index(lower[start:], ">")
+	end := strings.Index(lower[start:], "</title>")
+	if open == -1 || end == -1 || end < open {
+		return html
+	}
+	return html[:start+open+1] + escapeAttr(title) + html[start+end:]
+}
+
+// postDescription 文章摘要的取值规则（meta description 与 llms.txt 共用）：
+// 文章的 SEO 描述 → 摘要（去 HTML）→ 正文前 160 字。
+func postDescription(post *template.PostView) string {
+	if post.Description != "" {
+		return post.Description
+	}
+	if post.Abstract != "" {
+		if plain := strings.TrimSpace(stripHTML(string(post.Abstract))); plain != "" {
+			return plain
+		}
+	}
+	plain := stripHTML(string(post.Content))
+	if r := []rune(plain); len(r) > 160 {
+		return string(r[:160])
+	}
+	return plain
 }

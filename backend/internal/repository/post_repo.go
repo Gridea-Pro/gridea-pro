@@ -42,6 +42,7 @@ func NewPostRepository(appDir string, imageOptRepo domain.ImageOptimizeSettingRe
 type postYaml struct {
 	ID          string   `yaml:"id"`
 	Title       string   `yaml:"title"`
+	Description string   `yaml:"description,omitempty"` // SEO 描述
 	CreatedAt   string   `yaml:"createdAt,omitempty"`
 	Date        string   `yaml:"date,omitempty"`    // 兼容老版本
 	UpdatedAt   string   `yaml:"updated,omitempty"` // 最后修改时间
@@ -222,6 +223,7 @@ func (r *postRepository) save(ctx context.Context, post *domain.Post, isUpdate b
 	meta := postYaml{
 		ID:          post.ID,
 		Title:       post.Title,
+		Description: post.Description,
 		CreatedAt:   post.CreatedAt.Format(domain.TimeLayout),
 		UpdatedAt:   updatedAt.Format(domain.TimeLayout),
 		Tags:        post.Tags,
@@ -485,6 +487,7 @@ func (r *postRepository) RewritePostTags(ctx context.Context, mutate func(p *dom
 		meta := postYaml{
 			ID:          p.ID,
 			Title:       p.Title,
+			Description: p.Description,
 			CreatedAt:   p.CreatedAt.Format(domain.TimeLayout),
 			UpdatedAt:   p.UpdatedAt.Format(domain.TimeLayout),
 			Tags:        p.Tags,
@@ -591,6 +594,7 @@ func (r *postRepository) parsePost(content string, filename string) (domain.Post
 	post := domain.Post{
 		ID:          meta.ID,
 		Title:       meta.Title,
+		Description: strings.TrimSpace(meta.Description),
 		CreatedAt:   parsedDate,
 		UpdatedAt:   updatedAt,
 		Tags:        meta.Tags,

@@ -78,6 +78,7 @@ func createPostTool() mcp.Tool {
 		mcp.WithString("filename", mcp.Description("Custom filename WITHOUT the .md extension (optional; .md will be appended automatically)")),
 		mcp.WithString("tags", mcp.Description("Comma-separated tag names, e.g. 'tag1, tag2, tag3'")),
 		mcp.WithString("category", mcp.Description("Category name (one category per post)")),
+		mcp.WithString("description", mcp.Description("SEO description shown in search results and link previews (optional, ~80-160 chars)")),
 		mcp.WithBoolean("published", mcp.Description("Whether to publish immediately")),
 	)
 }
@@ -94,8 +95,9 @@ func createPostHandler(s *service.PostService) server.ToolHandlerFunc {
 		}
 
 		post := domain.Post{
-			Title:   title,
-			Content: content,
+			Title:       title,
+			Content:     content,
+			Description: strings.TrimSpace(request.GetString("description", "")),
 		}
 
 		dateStr := request.GetString("date", "")
@@ -143,6 +145,7 @@ func updatePostTool() mcp.Tool {
 		mcp.WithString("title", mcp.Description("New title")),
 		mcp.WithString("content", mcp.Description("New content")),
 		mcp.WithString("tags", mcp.Description("New tags (comma separated, e.g. 'tag1, tag2, tag3')")),
+		mcp.WithString("description", mcp.Description("New SEO description (pass an empty string to clear it)")),
 		mcp.WithBoolean("published", mcp.Description("Update publish status")),
 	)
 }
@@ -189,6 +192,9 @@ func updatePostHandler(s *service.PostService) server.ToolHandlerFunc {
 		if args, ok := request.Params.Arguments.(map[string]interface{}); ok {
 			if _, ok := args["published"]; ok {
 				post.Published = request.GetBool("published", post.Published)
+			}
+			if _, ok := args["description"]; ok {
+				post.Description = strings.TrimSpace(request.GetString("description", ""))
 			}
 		}
 

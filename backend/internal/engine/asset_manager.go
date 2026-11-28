@@ -397,6 +397,17 @@ func (m *AssetManager) CopySiteAssets(buildDir string) error {
 		}
 	}
 
+	// 复制 static 目录的内容到站点根目录（不带 static/ 前缀）。
+	// 用于 llms.txt、站长验证文件、旧链接跳转页、自定义 404 等「原样发布」的文件；
+	// 这些文件纳入 manifest，删掉源文件后下次渲染会被自动清理。
+	// 本步骤先于页面渲染执行：与引擎生成的页面同名时以引擎产物为准，static 只负责补位。
+	staticPath := filepath.Join(m.appDir, DirStatic)
+	if info, err := os.Stat(staticPath); err == nil && info.IsDir() {
+		if err := m.manifest.CopyDir(staticPath, buildDir); err != nil {
+			return err
+		}
+	}
+
 	// 复制 favicon.ico
 	faviconSrc := filepath.Join(m.appDir, "favicon.ico")
 	if _, err := os.Stat(faviconSrc); err == nil {

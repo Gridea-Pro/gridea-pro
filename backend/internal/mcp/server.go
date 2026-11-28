@@ -87,6 +87,7 @@ func initServices(appDir string) *Services {
 	commentRepo := repository.NewCommentRepository(appDir)
 	seoSettingRepo := repository.NewSeoSettingRepository(appDir)
 	cdnSettingRepo := repository.NewCdnSettingRepository(appDir)
+	pwaSettingRepo := repository.NewPwaSettingRepository(appDir)
 
 	// Services
 	tagService := service.NewTagService(tagRepo, postRepo)
@@ -109,6 +110,8 @@ func initServices(appDir string) *Services {
 	rendererService.SetCategoryRepo(categoryRepo)
 	rendererService.SetSeoSettingRepo(seoSettingRepo)
 	rendererService.SetCdnSettingRepo(cdnSettingRepo)
+	// 与桌面端（facade/app.go）保持一致：缺了它，经 MCP 渲染/部署的站点会丢掉 manifest.json、sw.js、offline.html
+	rendererService.SetPwaSettingRepo(pwaSettingRepo)
 
 	return &Services{
 		Post:     postService,

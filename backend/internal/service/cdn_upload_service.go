@@ -36,6 +36,11 @@ type CdnUploadService struct {
 	clientMu       sync.Mutex
 	cachedClient   *http.Client
 	cachedProxyURL string
+
+	// writeMu 串行化对 CDN 仓库的写请求（Contents API 的 PUT / DELETE）。
+	// 每次写入都会在分支上生成一个提交并前移 ref，GitHub 文档明确要求这类请求串行发送，
+	// 并发写同一分支会返回 409。读请求（GET sha）不受影响，仍可并发。
+	writeMu sync.Mutex
 }
 
 func NewCdnUploadService(cdnSettingRepo domain.CdnSettingRepository, settingRepo domain.SettingRepository, appDir string) *CdnUploadService {
@@ -214,14 +219,21 @@ func (s *CdnUploadService) uploadToGitHub(ctx context.Context, setting domain.Cd
 		return req, nil
 	}
 
+	s.writeMu.Lock()
 	resp, err := deploy.DoHTTPWithRetry(ctx, s.httpClient(ctx), buildReq, deploy.HTTPRetryPolicy{MaxAttempts: 3}, nil)
 	if err != nil {
+		s.writeMu.Unlock()
 		return fmt.Errorf("上传失败: %w", err)
 	}
-	defer resp.Body.Close()
+	// 读完响应体再放锁：GitHub 返回响应时该提交已落到分支上，下一个写请求才能基于新的 ref
+	respBody, readErr := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	s.writeMu.Unlock()
+	if readErr != nil {
+		return fmt.Errorf("读取上传响应失败: %w", readErr)
+	}
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		respBody, _ := io.ReadAll(resp.Body)
 		respStr := string(respBody)
 
 		switch resp.StatusCode {
@@ -462,8 +474,18 @@ func (s *CdnUploadService) UploadMediaForDeploy(ctx context.Context, appDir stri
 		}
 
 		err := filepath.Walk(dirPath, func(path string, info os.FileInfo, err error) error {
-			if err != nil || info.IsDir() {
+			if err != nil {
 				return err
+			}
+			// 跳过隐藏文件 / 目录（.DS_Store、.git 等系统或工具产物），它们不是站点媒体
+			if strings.HasPrefix(info.Name(), ".") {
+				if info.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if info.IsDir() {
+				return nil
 			}
 
 			// 获取相对路径（如 post-images/cover.png）
@@ -504,6 +526,7 @@ func (s *CdnUploadService) UploadMediaForDeploy(ctx context.Context, appDir stri
 	var mu sync.Mutex
 	var failures []UploadFailure
 	var successCount int
+	var changed []string // 本次新写入或新确认的文件，上传结束后通知 CDN 刷新缓存
 
 	for _, file := range filesToUpload {
 		f := file
@@ -511,6 +534,7 @@ func (s *CdnUploadService) UploadMediaForDeploy(ctx context.Context, appDir stri
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
+			before, _ := manifest.hit(f.remotePath)
 			if err := s.uploadToGitHub(gCtx, setting, f.localPath, f.remotePath, manifest); err != nil {
 				logger(fmt.Sprintf("上传 %s 失败: %v", f.remotePath, err))
 				mu.Lock()
@@ -519,8 +543,12 @@ func (s *CdnUploadService) UploadMediaForDeploy(ctx context.Context, appDir stri
 				return nil // 单个文件失败不中断整个上传
 			}
 
+			after, _ := manifest.hit(f.remotePath)
 			mu.Lock()
 			successCount++
+			if after != before {
+				changed = append(changed, f.remotePath)
+			}
 			mu.Unlock()
 			return nil
 		})
@@ -565,6 +593,11 @@ func (s *CdnUploadService) UploadMediaForDeploy(ctx context.Context, appDir stri
 		}
 		logger(fmt.Sprintf("CDN 孤儿清理完成：成功删除 %d / %d 个文件", deleted, len(orphans)))
 	}
+
+	// 刷新 CDN 缓存放在孤儿清理之后：上传新图到删除旧图之间仓库会短暂变大，
+	// jsDelivr 若在这段时间把 @branch 解析到某个超过 50MB 的提交，会对未缓存的文件一律返回 403。
+	// 清理完成后再刷新，让节点重新解析到最终提交。
+	s.purgeCdnCache(ctx, setting, changed, logger)
 
 	// 上传汇总（PR #88 / issue #44）
 	if len(failures) == 0 {
@@ -624,6 +657,8 @@ func (s *CdnUploadService) deleteFromGitHub(ctx context.Context, setting domain.
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
 	req.Header.Set("Content-Type", "application/json")
 
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	resp, err := s.httpClient(ctx).Do(req)
 	if err != nil {
 		return err
@@ -638,6 +673,37 @@ func (s *CdnUploadService) deleteFromGitHub(ctx context.Context, setting domain.
 		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
 	}
 	return nil
+}
+
+// purgeCdnCache 通知 jsDelivr 刷新本次新上传 / 更新的文件。
+// jsDelivr 的 @branch 地址会缓存「分支指向哪个提交」以及 404 结果，最长可达十几个小时：
+// 刚上传的新图在部分节点上仍会 404（发布后列表页裂图），覆盖更新的图则会继续返回旧内容。
+// 逐个调用官方 purge 接口让节点立即回源。失败只记日志，不影响部署。
+func (s *CdnUploadService) purgeCdnCache(ctx context.Context, setting domain.CdnSetting, paths []string, logger func(string)) {
+	if setting.Provider != "jsdelivr" || len(paths) == 0 {
+		return
+	}
+	ok := 0
+	for _, p := range paths {
+		if ctx.Err() != nil {
+			return
+		}
+		purgeURL := strings.Replace(s.buildCdnURL(setting, p), "https://cdn.jsdelivr.net/", "https://purge.jsdelivr.net/", 1)
+		reqCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, purgeURL, nil)
+		if err == nil {
+			var resp *http.Response
+			if resp, err = s.httpClient(ctx).Do(req); err == nil {
+				_, _ = io.Copy(io.Discard, resp.Body)
+				resp.Body.Close()
+				if resp.StatusCode == http.StatusOK {
+					ok++
+				}
+			}
+		}
+		cancel()
+	}
+	logger(fmt.Sprintf("已通知 jsDelivr 刷新 %d / %d 个新上传文件的缓存", ok, len(paths)))
 }
 
 // buildCdnURL 构建 CDN 访问 URL

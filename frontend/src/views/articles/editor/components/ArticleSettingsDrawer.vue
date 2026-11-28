@@ -26,6 +26,19 @@
                     </div>
                 </div>
 
+                <!-- SEO Description -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <Label>{{ $t('article.seoDescription') }}</Label>
+                        <span :class="cn('text-xs tabular-nums', descriptionLength > 160 ? 'text-destructive' : 'text-muted-foreground')">
+                            {{ descriptionLength }} / 160
+                        </span>
+                    </div>
+                    <Textarea v-model="form.description" :rows="3" class="resize-none"
+                        :placeholder="$t('article.seoDescriptionPlaceholder')" />
+                    <p class="text-xs text-muted-foreground">{{ $t('article.seoDescriptionTip') }}</p>
+                </div>
+
                 <!-- Categories -->
                 <div class="space-y-2">
                     <Label>{{ $t('nav.category') }}</Label>
@@ -163,6 +176,7 @@ import { computed, ref, watch, nextTick } from 'vue'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { Calendar } from '@/components/ui/calendar'
@@ -185,6 +199,9 @@ const props = defineProps<{
     featureImagePreviewSrc: string
     isGeneratingSlug?: boolean
 }>()
+
+// 按字符（而非 UTF-16 码元）计数，中文与 emoji 都算 1 个
+const descriptionLength = computed(() => [...(props.form.description || '')].length)
 
 const emit = defineEmits<{
     'update:open': [value: boolean]

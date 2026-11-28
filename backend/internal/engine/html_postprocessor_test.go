@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"gridea-pro/backend/internal/domain"
+	"gridea-pro/backend/internal/template"
 )
 
 func newPP(katexEnabled bool) *HtmlPostProcessor {
@@ -50,5 +51,46 @@ func TestInjectKatexCSS_AlreadyHasLink(t *testing.T) {
 	out := newPP(true).injectKatexCSS(in)
 	if strings.Count(out, "katex.min.css") != 1 {
 		t.Fatalf("主题已引 katex CSS 时不应再注入:\n%s", out)
+	}
+}
+
+// TestSeoImagesAreAbsolute 文章特色图、站点头像是相对路径时，og:image / twitter:image / JSON-LD 都输出绝对 URL。
+func TestSeoImagesAreAbsolute(t *testing.T) {
+	pp := NewHtmlPostProcessor(
+		&domain.SeoSetting{EnableOpenGraph: true, EnableJsonLD: true}, &domain.CdnSetting{}, &domain.PwaSetting{},
+		"https://example.com/", "Site", "Desc", "zh-CN",
+		"/images/avatar.png", "default", "1.0.0", false,
+	)
+	post := &template.PostView{Title: "T", Feature: "/post-images/cover.webp", Description: "手写描述"}
+	html := pp.Process("<html><head></head><body></body></html>", "post", "/post/t/", post)
+
+	for _, want := range []string{
+		`<meta property="og:image" content="https://example.com/post-images/cover.webp">`,
+		`<meta name="twitter:image" content="https://example.com/post-images/cover.webp">`,
+		`"image":"https://example.com/post-images/cover.webp"`,
+		`"url":"https://example.com/images/avatar.png"`,
+		`<meta name="description" content="手写描述">`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+
+	home := pp.Process("<html><head></head><body></body></html>", "index", "/", nil)
+	if !strings.Contains(home, `<meta property="og:image" content="https://example.com/images/avatar.png">`) {
+		t.Errorf("home og:image not absolute")
+	}
+}
+
+// TestAbsURLKeepsExternal 已是绝对地址或协议相对地址的图片原样保留。
+func TestAbsURLKeepsExternal(t *testing.T) {
+	pp := newPP(false)
+	for _, u := range []string{"https://cdn.example.com/a.png", "//cdn.example.com/a.png", ""} {
+		if got := pp.absURL(u); got != u {
+			t.Errorf("absURL(%q) = %q", u, got)
+		}
+	}
+	if got := pp.absURL("post-images/a.png"); got != "https://example.com/post-images/a.png" {
+		t.Errorf("relative without slash: %q", got)
 	}
 }

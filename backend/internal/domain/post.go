@@ -13,6 +13,7 @@ type Post struct {
 	// Metadata
 	ID               string    `json:"id"`
 	Title            string    `json:"title"`
+	Description      string    `json:"description"`                // SEO 描述：用于 meta description / og:description，留空则回退到摘要
 	CreatedAt        time.Time `json:"createdAt" ts_type:"string"` // 创建时间（取代老版的 date）
 	UpdatedAt        time.Time `json:"updatedAt" ts_type:"string"` // 最后修改时间（每次保存自动更新）
 	Tags             []string  `json:"tags"`

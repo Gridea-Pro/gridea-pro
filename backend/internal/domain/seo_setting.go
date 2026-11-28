@@ -5,6 +5,11 @@ import "context"
 type SeoSetting struct {
 	// —— 基础 SEO ——
 	MetaKeywords       string `json:"metaKeywords"`
+	// HomeTitle 首页 <title>（含 og:title）。为空时沿用主题模板的标题；填了就以它为准，换主题也不丢。
+	HomeTitle string `json:"homeTitle"`
+	// MetaDescription 给搜索引擎和分享卡片看的站点描述。为空时回退到站点设置里的站点描述；
+	// 与主题页面上展示的标语（siteDescription）分开，两者可以各写各的。
+	MetaDescription string `json:"metaDescription"`
 	EnableCanonicalURL bool   `json:"enableCanonicalURL"`
 	OgDefaultImage     string `json:"ogDefaultImage"` // 默认社交分享图（无则用站点头像）
 
@@ -35,6 +40,13 @@ type SeoSetting struct {
 	SitemapEnabled bool   `json:"sitemapEnabled"`
 	RobotsEnabled  bool   `json:"robotsEnabled"`
 	RobotsCustom   string `json:"robotsCustom"` // 非空时替换默认 robots.txt 内容
+	// llms.txt（https://llmstxt.org）：渲染时按分类自动生成，给 AI 读的站点导航。
+	// 站点 static/ 目录里放了自己写的 llms.txt 时，以用户的文件为准，不再生成。
+	LlmsTxtEnabled bool `json:"llmsTxtEnabled"`
+	// LlmsTxtExtra 插在简介之后的补充说明（Markdown，不要用标题），如作者介绍、重要链接、引用须知。
+	LlmsTxtExtra string `json:"llmsTxtExtra"`
+	// LlmsTxtOptionalCategories 归入「## Optional」的分类 slug：AI 上下文有限时可以跳过的内容。
+	LlmsTxtOptionalCategories []string `json:"llmsTxtOptionalCategories"`
 
 	// —— 自定义代码注入 ——
 	CustomHeadCode      string `json:"customHeadCode"`
@@ -57,5 +69,6 @@ func DefaultSeoSetting() SeoSetting {
 		EnableCanonicalURL: true,
 		SitemapEnabled:     true,
 		RobotsEnabled:      true,
+		LlmsTxtEnabled:     true,
 	}
 }

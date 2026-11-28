@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -46,6 +47,31 @@ func (g *SeoGenerator) RenderRobotsTxt(buildDir string, data *template.TemplateD
 		content = sb.String()
 	}
 	return g.manifest.WriteFile(filepath.Join(buildDir, "robots.txt"), []byte(content), 0644)
+}
+
+// googleVerificationFileRe 匹配 Google Search Console「HTML 文件」验证方式下载的文件名。
+var googleVerificationFileRe = regexp.MustCompile(`^google[0-9a-zA-Z]+\.html$`)
+
+// GoogleVerificationFileName 判断用户填写的 Google 验证值是否为 HTML 验证文件名（如 google1a2b3c.html）。
+// 是则返回规范化后的文件名，否则返回空串（按 meta 标签验证码处理）。
+// Search Console 同时提供 meta 标签与 HTML 文件两种验证方式，设置项里两种值都可能被填入。
+func GoogleVerificationFileName(code string) string {
+	code = strings.TrimSpace(code)
+	if googleVerificationFileRe.MatchString(code) {
+		return code
+	}
+	return ""
+}
+
+// RenderGoogleVerificationFile 当 Google 验证值是 HTML 验证文件名时，在站点根目录生成该验证文件。
+// 文件内容与 Search Console 下发的文件一致：google-site-verification: <文件名>
+func (g *SeoGenerator) RenderGoogleVerificationFile(buildDir, code string) error {
+	name := GoogleVerificationFileName(code)
+	if name == "" {
+		return nil
+	}
+	content := "google-site-verification: " + name
+	return g.manifest.WriteFile(filepath.Join(buildDir, name), []byte(content), 0644)
 }
 
 // getMimeType 根据图片后缀返回 MIME

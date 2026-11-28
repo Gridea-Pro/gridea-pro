@@ -48,6 +48,7 @@ export interface FeatureImageData {
 export interface ArticleFormState {
     id: string
     title: string
+    description: string  // SEO 描述（meta description），留空则回退到摘要
     fileName: string
     tags: string[]
     category: string     // 分类名称（显示用）
@@ -73,6 +74,7 @@ export function useArticleForm(articleFileName: () => string) {
     const form = reactive<ArticleFormState>({
         id: generateId(),
         title: '',
+        description: '',
         fileName: '',
         tags: [],
         category: '',
@@ -273,6 +275,7 @@ export function useArticleForm(articleFileName: () => string) {
 
                 form.id = currentPost.id || generateId()
                 form.title = currentPost.title
+                form.description = currentPost.description || ''
                 form.fileName = currentPost.fileName
                 form.tags = currentPost.tags || []
 
@@ -414,6 +417,7 @@ export function useArticleForm(articleFileName: () => string) {
         const formData = {
             id: rawForm.id || generateId(),
             title: rawForm.title,
+            description: rawForm.description.trim(),
             fileName: rawForm.fileName,
             tags: [...rawForm.tags],
             categories:

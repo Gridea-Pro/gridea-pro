@@ -120,3 +120,58 @@ func TestPostRepositoryUpdateKeepsExistingFeatureImage(t *testing.T) {
 		t.Fatalf("existing feature image changed on update: got %d bytes, want %d bytes", len(got), len(original))
 	}
 }
+
+// TestPostRepositoryDescriptionRoundTrip SEO 描述写入 frontmatter 后，重新加载（新实例、走文件解析）不丢失。
+func TestPostRepositoryDescriptionRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	appDir := t.TempDir()
+	repo := NewPostRepository(appDir, nil)
+
+	post := &domain.Post{
+		ID:          "desc01",
+		Title:       "Description Round Trip",
+		Description: "  一段写给搜索结果的摘要。  ",
+		CreatedAt:   time.Now(),
+		Published:   true,
+		Content:     "body",
+		FileName:    "desc-round-trip",
+	}
+	if err := repo.Create(ctx, post); err != nil {
+		t.Fatal(err)
+	}
+
+	raw, err := os.ReadFile(filepath.Join(appDir, "posts", "desc-round-trip.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(raw, []byte("description:")) {
+		t.Fatalf("frontmatter missing description:\n%s", raw)
+	}
+
+	fresh := NewPostRepository(appDir, nil)
+	got, err := fresh.GetByFileName(ctx, "desc-round-trip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Description != "一段写给搜索结果的摘要。" {
+		t.Fatalf("description = %q", got.Description)
+	}
+}
+
+// TestPostRepositoryEmptyDescriptionOmitted 没有描述的文章不在 frontmatter 里写空字段，保持老文件格式不变。
+func TestPostRepositoryEmptyDescriptionOmitted(t *testing.T) {
+	ctx := context.Background()
+	appDir := t.TempDir()
+	repo := NewPostRepository(appDir, nil)
+	post := &domain.Post{ID: "desc02", Title: "No Desc", CreatedAt: time.Now(), Content: "body", FileName: "no-desc"}
+	if err := repo.Create(ctx, post); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(appDir, "posts", "no-desc.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(raw, []byte("description:")) {
+		t.Fatalf("empty description should be omitted:\n%s", raw)
+	}
+}

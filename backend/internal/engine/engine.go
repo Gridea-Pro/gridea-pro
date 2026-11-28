@@ -339,6 +339,7 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 			themeVersion,
 			themeConfig.KatexEnabled,
 		)
+		postProcessor.SetAuthor(themeConfig.SiteAuthor)
 		s.pageRenderer.SetPostProcessor(postProcessor)
 	}
 
@@ -412,6 +413,28 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 				return nil
 			}
 			return s.seoGenerator.RenderRobotsTxt(buildDir, templateData, seoSetting.RobotsCustom)
+		}},
+		{"Google 站长验证文件", func() error {
+			return s.seoGenerator.RenderGoogleVerificationFile(buildDir, seoSetting.GoogleSearchConsoleCode)
+		}},
+		{"llms.txt", func() error {
+			if !seoSetting.LlmsTxtEnabled {
+				return nil
+			}
+			// 用户在 static/ 里放了自己写的 llms.txt：以用户的为准（CopySiteAssets 已发布）
+			if _, err := os.Stat(filepath.Join(s.appDir, DirStatic, LlmsTxtFileName)); err == nil {
+				s.logger.Info("static/llms.txt 已存在，使用自定义文件，跳过自动生成")
+				return nil
+			}
+			summary := strings.TrimSpace(seoSetting.MetaDescription)
+			if summary == "" {
+				summary = templateData.ThemeConfig.SiteDescription
+			}
+			return s.seoGenerator.RenderLlmsTxt(buildDir, templateData, LlmsTxtOptions{
+				Summary:            summary,
+				Extra:              seoSetting.LlmsTxtExtra,
+				OptionalCategories: seoSetting.LlmsTxtOptionalCategories,
+			})
 		}},
 		{"PWA Manifest(manifest.json)", func() error {
 			if pwaSetting.Enabled {

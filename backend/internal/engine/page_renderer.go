@@ -113,11 +113,12 @@ func (r *PageRenderer) SetManifest(m *RenderManifest) {
 }
 
 // postProcess 对渲染后的 HTML 进行后处理
-func (r *PageRenderer) postProcess(html, pageType, pageURL string, post *template.PostView) string {
+// desc 为该页的 meta description，传空则文章页用文章摘要、其余页用站点描述。
+func (r *PageRenderer) postProcess(html, pageType, pageURL string, post *template.PostView, desc string) string {
 	if r.postProcessor == nil {
 		return html
 	}
-	return r.postProcessor.Process(html, pageType, pageURL, post)
+	return r.postProcessor.ProcessPage(html, pageType, pageURL, post, desc)
 }
 
 // bufferPool optimizes memory usage for large strings
@@ -180,6 +181,8 @@ type paginatedRenderConfig struct {
 	items []template.PostView
 	// baseData 渲染基础数据（会被 copy，不修改原始数据）
 	baseData *template.TemplateData
+	// description 各页共用的 meta description；空则用站点描述（首页）
+	description string
 }
 
 // renderPaginated 通用分页渲染逻辑
@@ -230,7 +233,7 @@ func (r *PageRenderer) renderPaginated(ctx context.Context, cfg paginatedRenderC
 		if page > 1 {
 			pageURL = fmt.Sprintf("%spage/%d/", cfg.baseURL, page)
 		}
-		html = r.postProcess(html, cfg.templateName, pageURL, nil)
+		html = r.postProcess(html, cfg.templateName, pageURL, nil, cfg.description)
 
 		var outDir string
 		if page == 1 {
@@ -376,7 +379,7 @@ func (r *PageRenderer) RenderPost(ctx context.Context, buildDir string, post dom
 
 	// 后处理：SEO 注入 + CDN URL 重写
 	postURL := "/" + postPath + "/" + post.FileName + "/"
-	html = r.postProcess(html, "post", postURL, &postData.Post)
+	html = r.postProcess(html, "post", postURL, &postData.Post, "")
 
 	buf.WriteString(html)
 	indexPath := filepath.Join(postDir, FileIndexHTML)
@@ -412,6 +415,7 @@ func (r *PageRenderer) RenderBlog(ctx context.Context, buildDir string, data *te
 		pageSize:     pageSize(data.ThemeConfig.PostPageSize, 10),
 		items:        listPosts,
 		baseData:     data,
+		description:  blogPageDesc(data, listPosts),
 	})
 	if err != nil {
 		r.logger.Error(fmt.Sprintf("博客列表页渲染失败: %v，跳过", err))
@@ -446,7 +450,7 @@ func (r *PageRenderer) RenderTags(ctx context.Context, buildDir string, data *te
 	if tagsPath == "" {
 		tagsPath = DefaultTagsPath
 	}
-	html = r.postProcess(html, "tags", "/"+tagsPath+"/", nil)
+	html = r.postProcess(html, "tags", "/"+tagsPath+"/", nil, tagsPageDesc(data, data.Tags))
 
 	buf := bufferPool.Get().(*bytes.Buffer)
 	buf.Reset()
@@ -513,6 +517,7 @@ func (r *PageRenderer) RenderTagPages(ctx context.Context, buildDir string, data
 				pageSize:     size,
 				items:        tagPosts,
 				baseData:     &tagBaseData,
+				description:  tagPageDesc(data, tg, tagPosts),
 			})
 			if err != nil {
 				r.logger.Error(fmt.Sprintf("标签 %s 页渲染失败: %v，跳过", tg.Name, err))
@@ -563,7 +568,7 @@ func (r *PageRenderer) RenderCategories(ctx context.Context, buildDir string, da
 	}
 
 	categoriesPath := categoriesPathOf(data.ThemeConfig.CategoriesPath)
-	html = r.postProcess(html, "categories", "/"+categoriesPath+"/", nil)
+	html = r.postProcess(html, "categories", "/"+categoriesPath+"/", nil, categoriesPageDesc(data, data.Categories))
 
 	buf := bufferPool.Get().(*bytes.Buffer)
 	buf.Reset()
@@ -675,6 +680,7 @@ func (r *PageRenderer) RenderCategoryPages(ctx context.Context, buildDir string,
 				pageSize:     size,
 				items:        catPosts,
 				baseData:     &catBaseData,
+				description:  categoryPageDesc(data, catBaseData.Category, catPosts),
 			})
 			if err != nil {
 				failMu.Lock()
@@ -747,6 +753,7 @@ func (r *PageRenderer) RenderArchives(ctx context.Context, buildDir string, data
 		pageSize:     pageSize(data.ThemeConfig.ArchivesPageSize, 10),
 		items:        listPosts,
 		baseData:     &archivesData,
+		description:  archivesPageDesc(data, listPosts),
 	})
 	if err != nil {
 		r.logger.Error(fmt.Sprintf("归档页模板不存在或渲染失败: %v，跳过", err))
@@ -781,7 +788,7 @@ func (r *PageRenderer) RenderFriends(ctx context.Context, buildDir string, data 
 	if linkPath == "" {
 		linkPath = DefaultLinksPath
 	}
-	html = r.postProcess(html, "links", "/"+linkPath+"/", nil)
+	html = r.postProcess(html, "links", "/"+linkPath+"/", nil, linksPageDesc(data))
 
 	buf := bufferPool.Get().(*bytes.Buffer)
 	buf.Reset()
@@ -815,7 +822,7 @@ func (r *PageRenderer) RenderMemos(ctx context.Context, buildDir string, data *t
 	if memosPath == "" {
 		memosPath = DefaultMemosPath
 	}
-	html = r.postProcess(html, "memos", "/"+memosPath+"/", nil)
+	html = r.postProcess(html, "memos", "/"+memosPath+"/", nil, memosPageDesc(data))
 
 	buf := bufferPool.Get().(*bytes.Buffer)
 	buf.Reset()
@@ -839,7 +846,7 @@ func (r *PageRenderer) Render404(buildDir string, data *template.TemplateData) e
 		return nil
 	}
 
-	html = r.postProcess(html, "404", "/404.html", nil)
+	html = r.postProcess(html, "404", "/404.html", nil, "")
 
 	buf := bufferPool.Get().(*bytes.Buffer)
 	buf.Reset()
