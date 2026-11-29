@@ -268,6 +268,8 @@
       "masterKey": "Master Key",
       "serverUrls": "URLs du serveur",
       "masterKeyTip": "Utilisé pour supprimer les commentaires",
+      "walineMasterKeyTip": "Jeton administrateur pour consulter, répondre et supprimer les commentaires. Connectez-vous au tableau de bord Waline en cochant « Se souvenir de moi », puis lisez TOKEN dans le stockage local du navigateur.",
+      "walineMasterKeyRequired": "Veuillez saisir le Master Key",
       "saveSuccess": "Paramètres des commentaires enregistrés"
     },
     "theme": {

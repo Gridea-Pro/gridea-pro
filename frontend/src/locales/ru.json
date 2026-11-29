@@ -268,6 +268,8 @@
       "masterKey": "Master Key",
       "serverUrls": "URL сервера",
       "masterKeyTip": "Используется для удаления комментариев",
+      "walineMasterKeyTip": "Токен администратора для просмотра, ответов и удаления комментариев. Войдите в панель Waline, отметив «Запомнить меня», и возьмите TOKEN из локального хранилища браузера.",
+      "walineMasterKeyRequired": "Введите Master Key",
       "saveSuccess": "Настройки комментариев сохранены"
     },
     "theme": {

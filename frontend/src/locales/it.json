@@ -268,6 +268,8 @@
       "masterKey": "Master Key",
       "serverUrls": "URL server",
       "masterKeyTip": "Utilizzata per eliminare i commenti",
+      "walineMasterKeyTip": "Token amministratore per visualizzare, rispondere ed eliminare i commenti. Accedi alla dashboard di Waline selezionando “Ricordami”, poi leggi TOKEN nell’archiviazione locale del browser.",
+      "walineMasterKeyRequired": "Inserisci il Master Key",
       "saveSuccess": "Impostazioni commenti salvate"
     },
     "theme": {

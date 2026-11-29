@@ -268,6 +268,8 @@
       "masterKey": "Master Key",
       "serverUrls": "URLs del servidor",
       "masterKeyTip": "Usado para eliminar comentarios",
+      "walineMasterKeyTip": "Token de administrador para ver, responder y eliminar comentarios. Inicia sesión en el panel de Waline marcando «Recordarme» y lee TOKEN en el almacenamiento local del navegador.",
+      "walineMasterKeyRequired": "Introduce el Master Key",
       "saveSuccess": "Configuración de comentarios guardada"
     },
     "theme": {

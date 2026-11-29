@@ -268,6 +268,8 @@
       "masterKey": "Master Key",
       "serverUrls": "Server URLs",
       "masterKeyTip": "用於刪除留言",
+      "walineMasterKeyTip": "管理員令牌，用於檢視、回覆和刪除評論。取得方式：登入 Waline 後台並勾選「記住我」，從瀏覽器本機儲存讀取 TOKEN。",
+      "walineMasterKeyRequired": "請填寫 Master Key",
       "saveSuccess": "留言設定已儲存"
     },
     "theme": {

@@ -253,6 +253,8 @@
       "masterKey": "Master Key",
       "serverUrls": "Server URLs",
       "masterKeyTip": "用于删除评论",
+      "walineMasterKeyTip": "管理员令牌，用于查看、回复和删除评论。获取方式：登录 Waline 后台并勾选“记住我”，从浏览器本地存储读取 TOKEN。",
+      "walineMasterKeyRequired": "请填写 Master Key",
       "saveSuccess": "评论配置已保存"
     },
     "theme": {

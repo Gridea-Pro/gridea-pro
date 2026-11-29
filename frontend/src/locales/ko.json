@@ -268,6 +268,8 @@
       "masterKey": "Master Key",
       "serverUrls": "Server URLs",
       "masterKeyTip": "댓글 삭제에 사용됨",
+      "walineMasterKeyTip": "댓글 조회, 답글, 삭제에 사용하는 관리자 토큰입니다. “로그인 상태 유지”를 선택하고 Waline 관리 화면에 로그인한 뒤 브라우저 로컬 저장소에서 TOKEN 값을 확인하세요.",
+      "walineMasterKeyRequired": "Master Key를 입력하세요",
       "saveSuccess": "댓글 설정 저장됨"
     },
     "theme": {

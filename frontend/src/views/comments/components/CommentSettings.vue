@@ -37,8 +37,8 @@ size="sm" class="focus-visible:ring-0 focus-visible:ring-offset-0" :checked="for
               <!-- Shared config interface for Valine/Waline -->
               <ValineWalineConfig
 v-if="formState.platform === 'Valine'"
-                v-model:config="formState.platformConfigs['Valine']" />
-              <ValineWalineConfig v-else v-model:config="formState.platformConfigs['Waline']" />
+                v-model:config="formState.platformConfigs['Valine']" platform="Valine" />
+              <ValineWalineConfig v-else v-model:config="formState.platformConfigs['Waline']" platform="Waline" />
             </template>
 
             <template v-else-if="formState.platform === 'Twikoo'">
@@ -168,6 +168,11 @@ import { toast } from '@/helpers/toast'
 const save = async () => {
   if (loadFailed.value) {
     toast.error(t('settings.loadFailedNoSave'))
+    return
+  }
+  if (formState.value.enable && formState.value.platform === 'Waline'
+    && !String(formState.value.platformConfigs?.['Waline']?.masterKey ?? '').trim()) {
+    toast.error(t('settings.comment.walineMasterKeyRequired'))
     return
   }
   // Ensure we are saving the current state

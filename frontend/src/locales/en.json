@@ -253,6 +253,8 @@
       "masterKey": "Master Key",
       "serverUrls": "Server URLs",
       "masterKeyTip": "Used to delete comments",
+      "walineMasterKeyTip": "Admin token used to view, reply to and delete comments. To get it, sign in to the Waline dashboard with “Remember me” checked, then read TOKEN from the browser’s local storage.",
+      "walineMasterKeyRequired": "Please enter the Master Key",
       "saveSuccess": "The comment setting saved"
     },
     "theme": {
