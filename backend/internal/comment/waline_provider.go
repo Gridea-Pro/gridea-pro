@@ -36,8 +36,29 @@ type walineResponse struct {
 
 // Waline List Response Data
 type walineListData struct {
-	Data  []walineComment `json:"data"`
-	Count int             `json:"count"`
+	Data       []walineComment `json:"data"`
+	Count      int             `json:"count"`
+	TotalPages int             `json:"totalPages"`
+}
+
+// walineThread 是公开列表接口返回的一页评论树
+type walineThread struct {
+	Data []struct {
+		ObjectId interface{} `json:"objectId"`
+		Children []struct {
+			ObjectId interface{} `json:"objectId"`
+		} `json:"children"`
+	} `json:"data"`
+	TotalPages int `json:"totalPages"`
+}
+
+// headers 返回请求头。Waline 开启安全域名后会拒绝没有来源的请求，这里按其管理后台的来源发送。
+func (p *WalineProvider) headers(authorization string) map[string]string {
+	h := map[string]string{"Referer": strings.TrimSuffix(p.config.ServerURLs, "/") + "/ui/"}
+	if authorization != "" {
+		h["Authorization"] = authorization
+	}
+	return h
 }
 
 type walineComment struct {
@@ -50,6 +71,7 @@ type walineComment struct {
 	Rid       interface{} `json:"rid"` // Root ID
 	Url       string      `json:"url"`
 	CreatedAt interface{} `json:"createdAt"` // Can be string or number (timestamp)
+	Time      interface{} `json:"time"`      // 毫秒时间戳，新版接口用它代替 createdAt
 	// Waline specific
 	Type   string `json:"type"`
 	Status string `json:"status"`
@@ -162,6 +184,11 @@ func (p *WalineProvider) GetAdminComments(ctx context.Context, page, pageSize in
 	if err != nil {
 		return nil, 0, fmt.Errorf("%w: %v", ErrProviderError, err)
 	}
+	if count == 0 {
+		if count, err = p.countFromPages(ctx, result.Data, page, pageSize, len(commentsList)); err != nil {
+			return nil, 0, err
+		}
+	}
 
 	var comments []domain.Comment
 	for _, c := range commentsList {
@@ -171,6 +198,28 @@ func (p *WalineProvider) GetAdminComments(ctx context.Context, page, pageSize in
 	return comments, int64(count), nil
 }
 
+// countFromPages 由 totalPages 和末页条数得出评论总数；当前页不是末页时会再请求一次末页。
+func (p *WalineProvider) countFromPages(ctx context.Context, data json.RawMessage, page, pageSize, pageLen int) (int, error) {
+	var listData walineListData
+	if err := json.Unmarshal(data, &listData); err != nil || listData.TotalPages == 0 {
+		return pageLen, nil
+	}
+	last := listData.TotalPages
+	if page != last {
+		apiURL := fmt.Sprintf("%s/api/comment?type=list&page=%d&pageSize=%d", strings.TrimSuffix(p.config.ServerURLs, "/"), last, pageSize)
+		var result walineResponse
+		if err := p.executeAuthRequest(ctx, "GET", apiURL, nil, &result); err != nil {
+			return 0, err
+		}
+		lastList, _, err := parseWalineData(result.Data)
+		if err != nil {
+			return 0, fmt.Errorf("%w: %v", ErrProviderError, err)
+		}
+		pageLen = len(lastList)
+	}
+	return (last-1)*pageSize + pageLen, nil
+}
+
 func (p *WalineProvider) GetComments(ctx context.Context, articleID string) ([]domain.Comment, error) {
 	serverURL := strings.TrimSuffix(p.config.ServerURLs, "/")
 	apiURL := fmt.Sprintf("%s/api/comment?path=%s", serverURL, url.QueryEscape(articleID))
@@ -178,7 +227,7 @@ func (p *WalineProvider) GetComments(ctx context.Context, articleID string) ([]d
 	p.logger.DebugContext(ctx, "Waline GetComments", "url", apiURL)
 
 	var result walineResponse
-	if err := p.DoJSON(ctx, "GET", apiURL, nil, &result, nil); err != nil {
+	if err := p.DoJSON(ctx, "GET", apiURL, nil, &result, p.headers("")); err != nil {
 		return nil, err
 	}
 
@@ -203,7 +252,7 @@ func (p *WalineProvider) GetRecentComments(ctx context.Context, limit int) ([]do
 	apiURL := fmt.Sprintf("%s/api/comment?type=recent&count=%d", serverURL, limit)
 
 	var result walineResponse
-	if err := p.DoJSON(ctx, "GET", apiURL, nil, &result, nil); err != nil {
+	if err := p.DoJSON(ctx, "GET", apiURL, nil, &result, p.headers("")); err != nil {
 		return nil, err
 	}
 
@@ -224,22 +273,23 @@ func (p *WalineProvider) GetRecentComments(ctx context.Context, limit int) ([]do
 }
 
 func (p *WalineProvider) PostComment(ctx context.Context, comment *domain.Comment) error {
+	// mail 和 link 即使为空也要发送：缺字段的评论会让 Waline 的列表接口报 500
 	payload := map[string]interface{}{
 		"nick":    comment.Nickname,
 		"comment": comment.Content,
 		"url":     comment.ArticleID,
 		"ua":      "Gridea Pro",
-	}
-
-	if comment.Email != "" {
-		payload["mail"] = comment.Email
-	}
-	if comment.URL != "" {
-		payload["link"] = comment.URL
+		"mail":    comment.Email,
+		"link":    comment.URL,
 	}
 
 	if comment.ParentID != "" {
+		rootID, err := p.findRootID(ctx, comment.ArticleID, comment.ParentID)
+		if err != nil {
+			return err
+		}
 		payload["pid"] = comment.ParentID
+		payload["rid"] = rootID
 	}
 
 	serverURL := strings.TrimSuffix(p.config.ServerURLs, "/")
@@ -259,7 +309,7 @@ func (p *WalineProvider) PostComment(ctx context.Context, comment *domain.Commen
 
 	// Normal anonymous post
 	var result walineResponse
-	if err := p.DoJSON(ctx, "POST", apiURL, payload, &result, nil); err != nil {
+	if err := p.DoJSON(ctx, "POST", apiURL, payload, &result, p.headers("")); err != nil {
 		return err
 	}
 	if result.Errno != 0 {
@@ -267,6 +317,39 @@ func (p *WalineProvider) PostComment(ctx context.Context, comment *domain.Commen
 	}
 
 	return nil
+}
+
+// findRootID 在页面的评论树里查 commentID 所属的根评论号。
+// Waline 不会根据 pid 推导 rid，缺少 rid 的回复会显示成独立的顶层评论。
+func (p *WalineProvider) findRootID(ctx context.Context, path, commentID string) (string, error) {
+	serverURL := strings.TrimSuffix(p.config.ServerURLs, "/")
+	for page, totalPages := 1, 1; page <= totalPages; page++ {
+		apiURL := fmt.Sprintf("%s/api/comment?path=%s&page=%d&pageSize=100", serverURL, url.QueryEscape(path), page)
+		var result walineResponse
+		if err := p.DoJSON(ctx, "GET", apiURL, nil, &result, p.headers("")); err != nil {
+			return "", fmt.Errorf("failed to look up parent comment: %w", err)
+		}
+		if result.Errno != 0 {
+			return "", fmt.Errorf("%w: %s", ErrProviderError, toString(result.Errmsg))
+		}
+		var thread walineThread
+		if err := json.Unmarshal(result.Data, &thread); err != nil {
+			return "", fmt.Errorf("%w: %v", ErrProviderError, err)
+		}
+		totalPages = thread.TotalPages
+		for _, root := range thread.Data {
+			rootID := toString(root.ObjectId)
+			if rootID == commentID {
+				return rootID, nil
+			}
+			for _, child := range root.Children {
+				if toString(child.ObjectId) == commentID {
+					return rootID, nil
+				}
+			}
+		}
+	}
+	return "", fmt.Errorf("%w: parent comment %s on %s", ErrNotFound, commentID, path)
 }
 
 func (p *WalineProvider) DeleteComment(ctx context.Context, commentID string) error {
@@ -300,12 +383,17 @@ func (p *WalineProvider) convertComment(c walineComment) domain.Comment {
 	content = strings.ReplaceAll(content, "src=\"//", "src=\"https://")
 	content = strings.ReplaceAll(content, "src='//", "src='https://")
 
+	createdAt := c.CreatedAt
+	if createdAt == nil {
+		createdAt = c.Time
+	}
+
 	return domain.Comment{
 		ID:        toString(c.ObjectId),
 		Nickname:  c.Nick,
 		URL:       c.Link,
 		Content:   content,
-		CreatedAt: parseWalineTime(c.CreatedAt),
+		CreatedAt: parseWalineTime(createdAt),
 		ArticleID: c.Url,
 		ParentID:  toString(c.Pid),
 		Email:     c.Mail,
@@ -332,9 +420,7 @@ func (p *WalineProvider) executeAuthRequest(ctx context.Context, method, apiURL 
 
 	var lastErr error
 	for _, token := range candidates {
-		headers := map[string]string{
-			"Authorization": token,
-		}
+		headers := p.headers(token)
 
 		p.logger.DebugContext(ctx, "Trying Waline Auth", "token_prefix", token[:min(len(token), 10)]+"...")
 

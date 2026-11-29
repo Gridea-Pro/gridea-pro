@@ -127,18 +127,12 @@ func (s *CommentService) FetchComments(ctx context.Context, page, pageSize int) 
 	adminEmail := info.Email
 
 	for i := range result.Comments {
-		// 1. ArticleID (URL Path) -> Title
-		if len(postMap) > 0 {
-			if postData, ok := postMap[result.Comments[i].ArticleID]; ok {
-				result.Comments[i].ArticleTitle = postData.Title
-				// result.Comments[i].ArticleID might be a URL or ID from the provider.
-				// ensure ArticleURL is populated correctly for frontend navigation regardless.
-				// For old provider comments, ArticleID IS the URL. We must preserve it as ArticleURL.
-				if strings.HasPrefix(result.Comments[i].ArticleID, "/") {
-					result.Comments[i].ArticleURL = result.Comments[i].ArticleID
-				}
-				result.Comments[i].ArticleID = postData.ID
-			}
+		// 1. ArticleID 是评论平台上的页面键，回复时原样写回，这里只读不改
+		if postData, ok := postMap[result.Comments[i].ArticleID]; ok {
+			result.Comments[i].ArticleTitle = postData.Title
+		}
+		if strings.HasPrefix(result.Comments[i].ArticleID, "/") {
+			result.Comments[i].ArticleURL = result.Comments[i].ArticleID
 		}
 
 		// 2. Avatar override for Admin
