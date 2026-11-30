@@ -4,6 +4,7 @@ import (
 	"bytes"
 
 	"github.com/yuin/goldmark"
+	emoji "github.com/yuin/goldmark-emoji"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/renderer/html"
 )
@@ -16,7 +17,7 @@ import (
 //
 // 不开 WithUnsafe：源码里的原始 HTML 会被省略、javascript: 等危险链接不输出 href。
 var replyMarkdown = goldmark.New(
-	goldmark.WithExtensions(extension.GFM),
+	goldmark.WithExtensions(extension.GFM, emoji.New(emoji.WithRenderingMethod(emoji.Unicode))),
 	goldmark.WithRendererOptions(html.WithHardWraps()),
 )
 
