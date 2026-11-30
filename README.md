@@ -38,7 +38,7 @@
 ## 软件截图
 
 <p align="center">
-  <img src="images/showcase-hero.png" alt="Gridea Pro 主界面：左侧为文章列表，右侧为 Markdown 编辑器" width="100%">
+  <img src="images/showcase-hero.png" alt="Gridea Pro 主界面：左侧为文章列表，右侧为所见即所得编辑器" width="100%">
 </p>
 
 <p align="center">
@@ -53,7 +53,7 @@ Hugo、Hexo、Jekyll 都是优秀的静态网站生成器，但它们面向开�
 |---|:---:|:---:|:---:|:---:|:---:|
 | 🧭 形态 | **桌面客户端** | 桌面客户端 | 命令行 | 命令行 | 命令行 |
 | ⚙️ 运行环境 | **下载即用** | 下载即用 | 单个可执行文件 | Node.js | Ruby |
-| ✍️ 编辑器 | **Markdown + 实时预览** | 可视化 / 区块 / Markdown | 外部编辑器 | 外部编辑器 | 外部编辑器 |
+| ✍️ 编辑器 | **所见即所得 + Markdown 源码** | 可视化 / 区块 / Markdown | 外部编辑器 | 外部编辑器 | 外部编辑器 |
 | 🎨 主题设置 | **应用内表单** | 应用内表单 | 配置文件 | 配置文件 | 配置文件 |
 | 🧩 模板引擎 | **Jinja2 / Go / EJS** | Handlebars | Go Templates | EJS / Nunjucks 等 | Liquid |
 | 🚀 发布 | **✅ 一键，多平台同时** | ✅ 一键 | 命令行 / CI | 命令行 / CI | 命令行 / CI |
@@ -70,9 +70,11 @@ Hugo、Hexo、Jekyll 都是优秀的静态网站生成器，但它们面向开�
 
 ### 写作与编辑
 
-- 基于 **Monaco**（VS Code 同款引擎）的 Markdown 编辑器，书写时实时预览
-- Markdown 扩展：KaTeX 数学公式、脚注、任务列表、Emoji、自动目录
-- 代码块语法高亮
+- 基于 **TipTap** 的所见即所得编辑器：输入 `/` 插入各类内容块，选中文字弹出格式菜单，拖拽调整段落顺序
+- 随时切换到 **CodeMirror** 源码模式直接编辑 Markdown，双栏模式两侧同步滚动
+- 正文中直接编辑 KaTeX 数学公式、Mermaid 图表、脚注、折叠块、表格、任务列表与表情
+- 图片拖拽缩放与对齐，代码块语法高亮并跟随界面配色
+- AI 续写与 AI 摘要
 - 中日韩文字精确字数统计与阅读时间估算
 
 ### 内容管理
@@ -103,9 +105,13 @@ Hugo、Hexo、Jekyll 都是优秀的静态网站生成器，但它们面向开�
 
 ### SEO
 
+- 每篇文章可单独设置 SEO 描述；首页标题与站点 SEO 描述可单独设置，与主题展示的站点标语分开
+- 标签、分类、归档等列表页按页面内容自动生成描述
 - 自动生成 `sitemap.xml`（含图片信息）、`robots.txt` 与 RSS / Atom 订阅
+- 自动生成供 AI 阅读的站点导航 [`llms.txt`](https://llmstxt.org/)
 - Open Graph、Twitter Card 社交分享标签与 JSON-LD 结构化数据
-- 支持 Google Analytics、百度统计与 Google Search Console 验证
+- 支持 Google Analytics、百度统计与 Google Search Console 验证（meta 标签或 HTML 文件）
+- 站点目录下的 `static` 文件夹原样发布到网站根目录，适合放验证文件等
 - 自定义 `<head>` 代码注入
 
 ### 评论系统
@@ -187,9 +193,16 @@ my-theme/
 ├── config.json          # 主题配置声明（自动生成可视化配置表单）
 ├── templates/
 │   ├── index.html       # 首页
-│   ├── post.html        # 文章页
-│   ├── tag.html         # 标签页
+│   ├── post.html        # 文章页（可使用推荐阅读 post.relatedPosts）
 │   ├── archives.html    # 归档页
+│   ├── tags.html        # 标签总览页
+│   ├── tag.html         # 单个标签页
+│   ├── categories.html  # 分类总览页
+│   ├── category.html    # 单个分类页
+│   ├── memos.html       # 闪念页
+│   ├── links.html       # 友链页
+│   ├── 404.html         # 404 页
+│   ├── pages/           # 独立页面，如 pages/about.html 生成到 /about/
 │   └── partials/        # 可复用片段
 └── assets/
     ├── styles/
@@ -242,12 +255,12 @@ Gridea Pro 是 Gridea 的从零重写版本，独立开发，并非 Gridea 原�
 
 ### 从源码构建
 
-前置要求：Go 1.25+、Node.js 20+、[Wails v2](https://wails.io/)
+前置要求：Go 1.26+、Node.js 20.19+、[Wails v2](https://wails.io/)
 
 ```bash
 git clone https://github.com/Gridea-Pro/gridea-pro.git
 cd gridea-pro
-cd frontend && npm install && cd ..
+cd frontend && npm install --force && cd ..
 
 # 开发模式（热重载）
 wails dev
@@ -282,7 +295,8 @@ Gridea Pro 的产品思考、架构设计与技术取舍记录在博客[「述�
 - [Gridea](https://github.com/getgridea/gridea) —— 原版项目，感谢 [@EryouHao](https://github.com/EryouHao)
 - [Wails](https://wails.io/) —— Go 桌面应用框架
 - [Vue 3](https://vuejs.org/) —— 前端框架
-- [Monaco Editor](https://microsoft.github.io/monaco-editor/) —— 编辑器引擎
+- [TipTap](https://tiptap.dev/) —— 所见即所得编辑器
+- [CodeMirror](https://codemirror.net/) —— 源码编辑器
 - [Pongo2](https://github.com/flosch/pongo2) —— Go 实现的 Jinja2 模板引擎
 - [KaTeX](https://katex.org/) —— 数学公式渲染
 - [Tailwind CSS](https://tailwindcss.com/) —— CSS 框架

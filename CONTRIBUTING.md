@@ -36,8 +36,8 @@
 
 ### 前置要求
 
-- [Go](https://go.dev/dl/) 1.22+
-- [Node.js](https://nodejs.org/) 18+
+- [Go](https://go.dev/dl/) 1.26+
+- [Node.js](https://nodejs.org/) 20.19+
 - [Wails CLI](https://wails.io/docs/gettingstarted/installation) v2
 - [Git](https://git-scm.com/)
 
@@ -49,7 +49,7 @@ git clone https://github.com/<你的用户名>/gridea-pro.git
 cd gridea-pro
 
 # 2. 安装前端依赖
-cd frontend && npm install && cd ..
+cd frontend && npm install --force && cd ..
 
 # 3. 以开发模式运行
 wails dev

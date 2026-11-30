@@ -36,8 +36,8 @@ There are many ways to contribute beyond writing code:
 
 ### Prerequisites
 
-- [Go](https://go.dev/dl/) 1.22+
-- [Node.js](https://nodejs.org/) 18+
+- [Go](https://go.dev/dl/) 1.26+
+- [Node.js](https://nodejs.org/) 20.19+
 - [Wails CLI](https://wails.io/docs/gettingstarted/installation) v2
 - [Git](https://git-scm.com/)
 
@@ -49,7 +49,7 @@ git clone https://github.com/<your-username>/gridea-pro.git
 cd gridea-pro
 
 # 2. Install frontend dependencies
-cd frontend && npm install && cd ..
+cd frontend && npm install --force && cd ..
 
 # 3. Run in development mode
 wails dev

@@ -40,7 +40,7 @@ Example site: [Shu'er (are.ink)](https://are.ink/), the blog of Gridea Pro's aut
 ## Screenshots
 
 <p align="center">
-  <img src="images/showcase-hero.png" alt="Gridea Pro main window: post list on the left, Markdown editor on the right" width="100%">
+  <img src="images/showcase-hero.png" alt="Gridea Pro main window: post list on the left, WYSIWYG editor on the right" width="100%">
 </p>
 
 <p align="center">
@@ -57,7 +57,7 @@ Hugo, Hexo and Jekyll are excellent static site generators, but they are built f
 |---|:---:|:---:|:---:|:---:|:---:|
 | 🧭 Type | **Desktop app** | Desktop app | CLI | CLI | CLI |
 | ⚙️ Runtime | **Ready to use** | Ready to use | Single binary | Node.js | Ruby |
-| ✍️ Editor | **Markdown + live preview** | Visual / block / Markdown | Your own | Your own | Your own |
+| ✍️ Editor | **WYSIWYG + Markdown source** | Visual / block / Markdown | Your own | Your own | Your own |
 | 🎨 Theme settings | **In-app forms** | In-app forms | Config files | Config files | Config files |
 | 🧩 Template engines | **Jinja2 / Go / EJS** | Handlebars | Go Templates | EJS / Nunjucks etc. | Liquid |
 | 🚀 Publishing | **✅ One click, many targets at once** | ✅ One click | CLI / CI | CLI / CI | CLI / CI |
@@ -74,9 +74,11 @@ Hugo, Hexo and Jekyll are excellent static site generators, but they are built f
 
 ### Writing
 
-- Markdown editor powered by **Monaco** (the engine behind VS Code) with live preview
-- Markdown extensions: KaTeX math, footnotes, task lists, emoji and an automatic table of contents
-- Syntax highlighting in code blocks
+- WYSIWYG editor built on **TipTap**: type `/` to insert blocks, select text for a formatting menu, drag to reorder paragraphs
+- Switch to a **CodeMirror** source mode at any time to edit Markdown directly, with synced scrolling in split view
+- Edit KaTeX math, Mermaid diagrams, footnotes, collapsible blocks, tables, task lists and emoji right in the document
+- Drag to resize and align images; code blocks are syntax-highlighted and follow the app's color scheme
+- AI continuation and AI-generated summaries
 - Accurate word counts for Chinese, Japanese and Korean, plus reading-time estimates
 
 ### Content
@@ -107,9 +109,13 @@ Hugo, Hexo and Jekyll are excellent static site generators, but they are built f
 
 ### SEO
 
+- Per-post SEO descriptions; a separate home page title and site SEO description, independent of the tagline your theme displays
+- Tag, category and archive pages get descriptions generated from their actual content
 - Generates `sitemap.xml` (with image data), `robots.txt` and RSS / Atom feeds
+- Generates [`llms.txt`](https://llmstxt.org/), a site guide for AI readers
 - Open Graph and Twitter Card tags, plus JSON-LD structured data
-- Google Analytics, Baidu Analytics and Google Search Console verification
+- Google Analytics, Baidu Analytics and Google Search Console verification (meta tag or HTML file)
+- Files in the site's `static` folder are published as-is to the site root, e.g. verification files
 - Custom `<head>` code injection
 
 ### Comments
@@ -191,9 +197,16 @@ my-theme/
 ├── config.json          # Theme settings schema (rendered as a form in the app)
 ├── templates/
 │   ├── index.html       # Home page
-│   ├── post.html        # Post page
-│   ├── tag.html         # Tag page
+│   ├── post.html        # Post page (related posts available as post.relatedPosts)
 │   ├── archives.html    # Archives
+│   ├── tags.html        # All tags
+│   ├── tag.html         # Single tag
+│   ├── categories.html  # All categories
+│   ├── category.html    # Single category
+│   ├── memos.html       # Memos
+│   ├── links.html       # Links
+│   ├── 404.html         # 404 page
+│   ├── pages/           # Standalone pages, e.g. pages/about.html → /about/
 │   └── partials/        # Reusable partials
 └── assets/
     ├── styles/
@@ -240,12 +253,12 @@ Issues and pull requests are welcome. Please read [CONTRIBUTING.en.md](CONTRIBUT
 
 ### Build from source
 
-Requirements: Go 1.25+, Node.js 20+, [Wails v2](https://wails.io/)
+Requirements: Go 1.26+, Node.js 20.19+, [Wails v2](https://wails.io/)
 
 ```bash
 git clone https://github.com/Gridea-Pro/gridea-pro.git
 cd gridea-pro
-cd frontend && npm install && cd ..
+cd frontend && npm install --force && cd ..
 
 # Development mode with hot reload
 wails dev
@@ -280,7 +293,8 @@ The product thinking, architecture and technical trade-offs behind Gridea Pro ar
 - [Gridea](https://github.com/getgridea/gridea), the original project by [@EryouHao](https://github.com/EryouHao)
 - [Wails](https://wails.io/), Go desktop app framework
 - [Vue 3](https://vuejs.org/), frontend framework
-- [Monaco Editor](https://microsoft.github.io/monaco-editor/), editor engine
+- [TipTap](https://tiptap.dev/), WYSIWYG editor
+- [CodeMirror](https://codemirror.net/), source editor
 - [Pongo2](https://github.com/flosch/pongo2), Jinja2 template engine for Go
 - [KaTeX](https://katex.org/), math rendering
 - [Tailwind CSS](https://tailwindcss.com/), CSS framework
