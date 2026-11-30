@@ -4,12 +4,12 @@ import "context"
 
 type SeoSetting struct {
 	// —— 基础 SEO ——
-	MetaKeywords       string `json:"metaKeywords"`
+	MetaKeywords string `json:"metaKeywords"`
 	// HomeTitle 首页 <title>（含 og:title）。为空时沿用主题模板的标题；填了就以它为准，换主题也不丢。
 	HomeTitle string `json:"homeTitle"`
 	// MetaDescription 给搜索引擎和分享卡片看的站点描述。为空时回退到站点设置里的站点描述；
 	// 与主题页面上展示的标语（siteDescription）分开，两者可以各写各的。
-	MetaDescription string `json:"metaDescription"`
+	MetaDescription    string `json:"metaDescription"`
 	EnableCanonicalURL bool   `json:"enableCanonicalURL"`
 	OgDefaultImage     string `json:"ogDefaultImage"` // 默认社交分享图（无则用站点头像）
 

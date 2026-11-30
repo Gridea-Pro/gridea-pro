@@ -139,7 +139,9 @@ const SAMPLES: Array<{ name: string; md: string; expect?: string }> = [
   // 转义保真：转义字符不得丢失（反斜杠会规范化掉，字面字符保留）
   { name: 'escape-dollar', md: 'it costs \\$5 and \\$6 total', expect: 'it costs $5 and $6 total' },
   { name: 'escape-pipe', md: 'a \\| b \\| c', expect: 'a | b | c' },
-  { name: 'escape-backslash', md: 'path C:\\\\temp\\\\x', expect: 'path C:\\temp\\x' },
+  // Tiptap 3.30+ 序列化保留源码里的反斜杠转义（3.24 会改写为 C:\temp\x，且会丢掉 \* 这类必要转义）
+  { name: 'escape-backslash', md: 'path C:\\\\temp\\\\x' },
+  { name: 'escape-punct', md: 'a \\* b and \\_c\\_' },
   // HTML 实体：正文中的 < > & 不得被编码为实体
   { name: 'entities', md: 'if a < b && c > d then' },
   { name: 'entities-generic', md: 'List<T> and Map<K, V> generics' },
