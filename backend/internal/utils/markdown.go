@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/yuin/goldmark"
+	emoji "github.com/yuin/goldmark-emoji"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
@@ -71,16 +72,23 @@ func linkGuardOption() goldmark.Option {
 	)
 }
 
+// emojiExtension 把 :smile: 这类 GitHub 短码渲染为原生 Unicode 表情，与编辑器、客户端预览
+// （markdown-it-emoji）同一套短码表。旧版编辑器把表情存成短码，这些文章发布时靠它显示表情；
+// 无 Unicode 对应的自定义短码（如 :trollface:）原样输出为文字。代码块与行内代码不受影响。
+func emojiExtension() goldmark.Extender {
+	return emoji.New(emoji.WithRenderingMethod(emoji.Unicode))
+}
+
 func init() {
 	mdSafe = goldmark.New(
-		goldmark.WithExtensions(extension.GFM, extension.Typographer, extension.Footnote, KatexExtension(), DialectExtension(), SmartQuoteExtension()),
+		goldmark.WithExtensions(extension.GFM, extension.Typographer, extension.Footnote, KatexExtension(), DialectExtension(), SmartQuoteExtension(), emojiExtension()),
 		goldmark.WithParserOptions(parser.WithAutoHeadingID()),
 		linkGuardOption(),
 		goldmark.WithRendererOptions(html.WithHardWraps(), html.WithXHTML()),
 	)
 
 	mdUnsafe = goldmark.New(
-		goldmark.WithExtensions(extension.GFM, extension.Typographer, extension.Footnote, KatexExtension(), DialectExtension(), SmartQuoteExtension()),
+		goldmark.WithExtensions(extension.GFM, extension.Typographer, extension.Footnote, KatexExtension(), DialectExtension(), SmartQuoteExtension(), emojiExtension()),
 		goldmark.WithParserOptions(parser.WithAutoHeadingID()),
 		linkGuardOption(),
 		goldmark.WithRendererOptions(
