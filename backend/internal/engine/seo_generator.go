@@ -321,6 +321,16 @@ func (g *SeoGenerator) RenderSitemap(buildDir string, data *template.TemplateDat
 		Priority:   "0.5",
 	})
 
+	// 6.1 主题自带的独立页面
+	for _, slug := range data.ThemePages {
+		urlset.Urls = append(urlset.Urls, sitemapURL{
+			Loc:        safeUrl(domainUrl + "/" + slug + "/"),
+			LastMod:    nowDate,
+			ChangeFreq: "weekly",
+			Priority:   "0.6",
+		})
+	}
+
 	// 7. 个别标签页
 	for _, tag := range data.Tags {
 		urlset.Urls = append(urlset.Urls, sitemapURL{

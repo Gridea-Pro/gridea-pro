@@ -245,13 +245,14 @@ func (r *Jinja2Renderer) buildContext(data *template.TemplateData) pongo2.Contex
 		"theme_config": themeConfigValue,
 
 		// 内容数据
-		"post":       toContextValue(data.Post),
-		"posts":      toContextValue(data.Posts),
-		"tags":       toContextValue(data.Tags),
-		"categories": toContextValue(data.Categories),
-		"menus":      toContextValue(data.Menus),
-		"memos":      toContextValue(data.Memos),
-		"archives":   toContextValue(data.Archives),
+		"post":        toContextValue(data.Post),
+		"posts":       toContextValue(data.Posts),
+		"tags":        toContextValue(data.Tags),
+		"categories":  toContextValue(data.Categories),
+		"menus":       toContextValue(data.Menus),
+		"memos":       toContextValue(data.Memos),
+		"archives":    toContextValue(data.Archives),
+		"theme_pages": toContextValue(data.ThemePages),
 
 		// 友链数据
 		"links": linksValue,

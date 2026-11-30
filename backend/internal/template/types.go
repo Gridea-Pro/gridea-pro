@@ -48,6 +48,9 @@ type TemplateData struct {
 
 	// 归档数据（按年份分组，归档页使用）
 	Archives []ArchiveYearView `json:"archives"`
+
+	// 主题自带的独立页面（templates/pages/<slug> → /<slug>/），按名称排序
+	ThemePages []string `json:"themePages"`
 }
 
 // ThemeConfigView 主题配置视图

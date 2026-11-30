@@ -302,6 +302,7 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("构建模板数据失败: %w", err)
 	}
+	templateData.ThemePages = s.pageRenderer.ThemePageSlugs(templateData.ThemeConfig)
 
 	// 4. 初始化 HTML 后处理器（SEO + CDN + PWA）
 	var postProcessor *HtmlPostProcessor
@@ -397,6 +398,7 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 	asyncTasks := []renderTask{
 		{"友链页", func() error { return s.pageRenderer.RenderFriends(ctx, buildDir, templateData) }},
 		{"闪念页", func() error { return s.pageRenderer.RenderMemos(ctx, buildDir, templateData) }},
+		{"主题页面", func() error { return s.pageRenderer.RenderThemePages(ctx, buildDir, templateData) }},
 		{"404页面", func() error { return s.pageRenderer.Render404(buildDir, templateData) }},
 		{"搜索数据(search.json)", func() error { return s.searchBuilder.RenderSearchJSON(buildDir, templateData) }},
 		{"RSS订阅(feed.xml)", func() error {
