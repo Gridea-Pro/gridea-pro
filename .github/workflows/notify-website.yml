@@ -1,0 +1,31 @@
+# 发布 Release 后通知官网（Gridea-Pro/gridea.pro）刷新版本快照并重建。
+# 官网的更新日志与下载页只在构建时读取 GitHub Releases，不通知的话会一直停在旧版本。
+# 对应的接收方是官网仓库的 .github/workflows/sync-releases.yml。
+#
+# 密钥 WEBSITE_DISPATCH_TOKEN：fine-grained 令牌，仅授权 Gridea-Pro/gridea.pro，
+# 权限 Contents: Read and write（发送 repository_dispatch 所需）。
+name: Notify website
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send repository_dispatch to gridea.pro
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::缺少密钥 WEBSITE_DISPATCH_TOKEN，官网不会自动更新"
+            exit 1
+          fi
+          gh api repos/Gridea-Pro/gridea.pro/dispatches \
+            -f event_type=gridea-pro-release \
+            -f "client_payload[tag]=$TAG"
