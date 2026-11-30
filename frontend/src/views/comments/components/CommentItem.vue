@@ -202,9 +202,16 @@ const openLink = (e: Event, url?: string) => {
 
 const handleContentClick = (e: MouseEvent) => {
     const target = e.target as HTMLElement
-    if (target.tagName === 'IMG') {
-        const img = target as HTMLImageElement
-        emit('previewImage', img.src)
+    // 评论里的链接交给系统浏览器打开；放任默认行为会让应用窗口本身跳走
+    const link = target.closest('a')
+    if (link) {
+        e.preventDefault()
+        const href = link.getAttribute('href') || ''
+        if (/^https?:\/\//i.test(href)) BrowserOpenURL(href)
+        return
+    }
+    if (target.tagName === 'IMG' && !target.classList.contains('wl-emoji')) {
+        emit('previewImage', (target as HTMLImageElement).src)
     }
 }
 

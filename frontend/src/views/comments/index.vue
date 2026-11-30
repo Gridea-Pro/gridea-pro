@@ -93,8 +93,7 @@ import {
 } from '@/components/ui/pagination'
 import { useCommentStore } from '@/stores/comment'
 import { Environment } from '@/wailsjs/runtime'
-import { parseEmoji } from '@/utils/emoji'
-import { renderCommentMarkdown } from '@/helpers/markdown'
+import { renderCommentContent } from '@/helpers/commentContent'
 import type { Comment } from '@/types/comment'
 
 const { t } = useI18n()
@@ -106,22 +105,11 @@ const commentToDelete = ref<Comment | null>(null)
 const previewImage = ref<string | null>(null)
 const previewPort = ref(6606)
 
-// Helper to unescape HTML entities
-const decodeHTML = (html: string) => {
-  const txt = document.createElement('textarea')
-  txt.innerHTML = html
-  return txt.value
-}
-
 const comments = computed(() => {
-  return commentStore.comments.map(c => {
-    let raw = decodeHTML(c.content)
-    raw = raw.replace(/^>([^\s])/gm, '> $1')
-    return {
-      ...c,
-      content: renderCommentMarkdown(parseEmoji(raw))
-    }
-  })
+  return commentStore.comments.map(c => ({
+    ...c,
+    content: renderCommentContent(c.content),
+  }))
 })
 
 const page = computed(() => commentStore.page)

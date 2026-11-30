@@ -149,9 +149,13 @@ func (p *ValineProvider) PostComment(ctx context.Context, comment *domain.Commen
 	// POST /1.1/classes/Comment
 	apiURL := fmt.Sprintf("%s/1.1/classes/Comment", strings.TrimRight(p.config.ServerURLs, "/"))
 
+	content, err := markdownToHTML(comment.Content)
+	if err != nil {
+		return fmt.Errorf("%w: render reply markdown: %v", ErrProviderError, err)
+	}
 	lcComment := map[string]interface{}{
 		"nick":    comment.Nickname,
-		"comment": comment.Content,
+		"comment": content,
 		"mail":    comment.Email,
 		"link":    comment.URL,
 		"url":     comment.ArticleID,

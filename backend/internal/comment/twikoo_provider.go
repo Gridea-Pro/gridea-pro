@@ -157,19 +157,23 @@ func (p *TwikooProvider) convertComments(tComments []twikooComment) []domain.Com
 }
 
 func (p *TwikooProvider) PostComment(ctx context.Context, comment *domain.Comment) error {
+	content, err := markdownToHTML(comment.Content)
+	if err != nil {
+		return fmt.Errorf("%w: render reply markdown: %v", ErrProviderError, err)
+	}
 	payload := twikooRequest{
 		Event:   "comment-submit",
 		Nick:    comment.Nickname,
 		Mail:    "", // 可选
 		Link:    comment.URL,
-		Comment: comment.Content,
+		Comment: content,
 		Url:     comment.ArticleID,
 		Pid:     comment.ParentID,
 		Rid:     comment.ParentID, // Root ID 简化处理
 		Ua:      "Gridea Pro Desktop",
 	}
 
-	_, err := p.callAPI(ctx, payload)
+	_, err = p.callAPI(ctx, payload)
 	return err
 }
 
