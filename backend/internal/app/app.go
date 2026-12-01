@@ -9,6 +9,7 @@ import (
 	"gridea-pro/backend/internal/localfileauth"
 	"gridea-pro/backend/internal/service"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,13 +41,43 @@ type App struct {
 	previewService  *facade.PreviewFacade
 	services        *facade.AppServices
 	resourceWatcher *service.ResourceWatcher
+	startupDone     chan struct{}
+	startupOnce     sync.Once
 }
 
 func NewApp(appDir string, services *facade.AppServices, version string) *App {
 	return &App{
-		appDir:   appDir,
-		services: services,
-		version:  version,
+		appDir:      appDir,
+		services:    services,
+		version:     version,
+		startupDone: make(chan struct{}),
+	}
+}
+
+func (a *App) getCtx() context.Context {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.ctx
+}
+
+func (a *App) markStartupDone() {
+	a.startupOnce.Do(func() {
+		if a.startupDone != nil {
+			close(a.startupDone)
+		}
+	})
+}
+
+func (a *App) waitStartupDone() {
+	if a.startupDone == nil {
+		return
+	}
+	timer := time.NewTimer(30 * time.Second)
+	defer timer.Stop()
+	select {
+	case <-a.startupDone:
+	case <-timer.C:
+		log.Printf("[app] LoadSite timed out waiting for Startup completion")
 	}
 }
 
@@ -56,7 +87,10 @@ func (a *App) GetVersion() string {
 }
 
 func (a *App) Startup(ctx context.Context) {
+	defer a.markStartupDone()
+	a.mu.Lock()
 	a.ctx = ctx
+	a.mu.Unlock()
 
 	// 0. Ensure site is initialized (scaffold)
 	// InitSite uses appDir, which is set in NewApp and not changed until handleSourceFolderChange.
@@ -64,6 +98,9 @@ func (a *App) Startup(ctx context.Context) {
 	if err := a.services.Services.Scaffold.InitSite(a.appDir); err != nil {
 		a.ShowToast("初始化站点失败: "+err.Error(), "error")
 		runtime.LogError(ctx, "Failed to init site: "+err.Error())
+	} else {
+		// 清除可能早于 InitSite 产生的空缓存，确保后续数据迁移和首次 LoadSite 读到最新磁盘文件
+		a.services.InvalidateAllCaches()
 	}
 
 	// 初始化预览服务
@@ -370,6 +407,9 @@ func (a *App) OpenKeyFileDialog() (string, error) {
 }
 
 func (a *App) LoadSite() map[string]interface{} {
+	// 确保 Startup（脚手架初始化与数据迁移）完成后再响应前端首次拉取
+	a.waitStartupDone()
+
 	// 确保预览服务已启动
 	if a.previewService != nil && !a.previewService.IsRunning() {
 		_, _ = a.previewService.StartPreviewServer()
@@ -416,8 +456,10 @@ func (a *App) LoadSite() map[string]interface{} {
 	if len(failedAreas) > 0 {
 		summary := fmt.Sprintf("数据加载失败（%d 项）: %s，请重启或检查 config/ 权限。",
 			len(failedAreas), strings.Join(failedAreas, "、"))
-		runtime.LogError(a.ctx, summary+" 详情: "+strings.Join(detailErrs, "; "))
-		a.ShowToast(summary, "error")
+		if ctx := a.getCtx(); ctx != nil {
+			runtime.LogError(ctx, summary+" 详情: "+strings.Join(detailErrs, "; "))
+			a.ShowToast(summary, "error")
+		}
 	}
 
 	// Find current theme's custom config schema
@@ -472,7 +514,11 @@ func (a *App) ShowPreferences() {
 // message: 显示的消息内容
 // toastType: 类型 success, error, info, warning
 func (a *App) ShowToast(message string, toastType string) {
-	runtime.EventsEmit(a.ctx, EventAppToast, map[string]interface{}{
+	ctx := a.getCtx()
+	if ctx == nil {
+		return
+	}
+	runtime.EventsEmit(ctx, EventAppToast, map[string]interface{}{
 		"message":  message,
 		"type":     toastType,
 		"duration": 3000, // 默认 3 秒

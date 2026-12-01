@@ -27,6 +27,35 @@ export function isWailsEnvironment(): boolean {
 }
 
 /**
+ * 检测 Wails Runtime 事件系统与 App 绑定是否已全部就绪
+ */
+export function isWailsRuntimeReady(): boolean {
+    if (typeof window === 'undefined') return false
+    const w = window as unknown as {
+        runtime?: { EventsOn?: unknown; EventsEmit?: unknown }
+        go?: { app?: { App?: { LoadSite?: unknown } } }
+    }
+    return (
+        typeof w.runtime?.EventsOn === 'function' &&
+        typeof w.runtime?.EventsEmit === 'function' &&
+        typeof w.go?.app?.App?.LoadSite === 'function'
+    )
+}
+
+/**
+ * 等待 Wails Runtime 与 Go 绑定注入完成，规避首屏挂载早于运行时注入的竞态
+ */
+export async function waitForWailsRuntime(timeoutMs = 15000, intervalMs = 50): Promise<boolean> {
+    if (isWailsRuntimeReady()) return true
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, intervalMs))
+        if (isWailsRuntimeReady()) return true
+    }
+    return isWailsRuntimeReady()
+}
+
+/**
  * 安全调用 EventsOn
  * 在非 Wails 环境下不会抛出错误
  */
