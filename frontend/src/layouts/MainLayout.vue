@@ -413,6 +413,8 @@ import { useSiteStore } from '@/stores/site'
 import AppSystem from '@/views/preferences/index.vue'
 import { Button } from '@/components/ui/button'
 import { EventsEmit, EventsOn, BrowserOpenURL } from '@/wailsjs/runtime'
+import { LoadSite } from '@/wailsjs/go/app/App'
+import { waitForWailsRuntime } from '@/helpers/wailsRuntime'
 import { DeployToGit, CancelDeploy } from '@/wailsjs/go/facade/DeployFacade'
 import {
   CheckUpdate,
@@ -827,7 +829,25 @@ const openPreferences = () => {
   EventsEmit('show-preferences')
 }
 
-onMounted(() => {
+let commentInterval: ReturnType<typeof setInterval> | null = null
+let updateInterval: ReturnType<typeof setInterval> | null = null
+let unmounted = false
+
+onUnmounted(() => {
+  unmounted = true
+  if (commentInterval) clearInterval(commentInterval)
+  if (updateInterval) clearInterval(updateInterval)
+})
+
+onMounted(async () => {
+  const runtimeReady = await waitForWailsRuntime()
+  if (unmounted || !runtimeReady) {
+    if (!unmounted && import.meta.env.DEV) {
+      console.warn('[MainLayout] Wails runtime not ready within timeout, skipping init')
+    }
+    return
+  }
+
   // 启动时同步当前语言到后端，以便原生菜单使用正确的语言
   EventsEmit('app:change-locale', locale.value)
 
@@ -933,8 +953,19 @@ onMounted(() => {
     publish()
   })
 
-  // Initial site load request
-  EventsEmit('app-ready')
+  // 初次加载直接走 Go RPC 拉取，避免一次性事件 app-ready 与后端 Startup / 运行时注入竞态丢包
+  try {
+    const siteData = await LoadSite()
+    if (!unmounted && siteData) {
+      siteStore.updateSite(siteData)
+    }
+  } catch (err) {
+    console.error('[MainLayout] Initial LoadSite failed, falling back to app-ready:', err)
+    if (!unmounted) {
+      EventsEmit('app-ready')
+    }
+  }
+  if (unmounted) return
 
   // 启动后尝试检查更新：有新版本且不是已跳过的版本时自动弹窗
   checkUpdate({ autoOpen: true })
@@ -942,7 +973,7 @@ onMounted(() => {
   // 初始化加载评论并开启全局轮询（用于更新侧边栏红点）
   commentStore.fetchComments()
   memoStore.fetchMemos()
-  const commentInterval = setInterval(() => {
+  commentInterval = setInterval(() => {
     // 如果不在评论页面（避免与 Index.vue 的高频轮询重叠过多），则执行低频轮询
     if (route.path !== '/comments') {
       commentStore.fetchComments()
@@ -950,14 +981,9 @@ onMounted(() => {
   }, 10000)
 
   // 每小时静默检查一次更新（跳过的版本不会弹窗）
-  const updateInterval = setInterval(() => {
+  updateInterval = setInterval(() => {
     checkUpdate()
   }, 60 * 60 * 1000)
-
-  onUnmounted(() => {
-    clearInterval(commentInterval)
-    clearInterval(updateInterval)
-  })
 })
 
 </script>
