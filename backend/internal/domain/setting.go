@@ -7,6 +7,7 @@ import (
 	"errors"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // Setting 系统设置
@@ -274,6 +275,22 @@ func (s *Setting) Token() string { return s.Get("token") }
 
 // CNAME 当前平台的 CNAME
 func (s *Setting) CNAME() string { return s.Get("cname") }
+
+// SiteURL 站点对外地址：主题配置的域名优先；为空时取发布设置的 CNAME，再退到平台域名，
+// 缺协议时补 https://。网站生成与评论回复的站点链接共用这一个口径。
+func SiteURL(themeDomain string, setting *Setting) string {
+	if themeDomain != "" || setting == nil {
+		return themeDomain
+	}
+	d := setting.CNAME()
+	if d == "" {
+		d = setting.Domain()
+	}
+	if d != "" && !strings.HasPrefix(d, "http") {
+		d = "https://" + d
+	}
+	return d
+}
 
 // Password 当前平台的密码
 func (s *Setting) Password() string { return s.Get("password") }
