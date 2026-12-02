@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"gridea-pro/backend/internal/comment"
 	"gridea-pro/backend/internal/domain"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 )
@@ -122,9 +125,8 @@ func (s *CommentService) FetchComments(ctx context.Context, page, pageSize int) 
 		}
 	}
 
-	// 获取站点作者信息，用于判定 Admin
-	info := s.getSiteOwnerInfo(ctx)
-	adminEmail := info.Email
+	ownerEmail := s.getSiteOwnerInfo(ctx).Email
+	ownerAvatar := s.ownerAvatarURL()
 
 	for i := range result.Comments {
 		// 1. ArticleID 是评论平台上的页面键，回复时原样写回，这里只读不改
@@ -135,9 +137,9 @@ func (s *CommentService) FetchComments(ctx context.Context, page, pageSize int) 
 			result.Comments[i].ArticleURL = result.Comments[i].ArticleID
 		}
 
-		// 2. Avatar override for Admin
-		if adminEmail != "" && result.Comments[i].Email == adminEmail {
-			result.Comments[i].Avatar = info.Avatar
+		// 2. 博主本人的评论用基础配置里上传的头像；没上传过就保留评论平台给的头像
+		if ownerAvatar != "" && isOwnerEmail(result.Comments[i].Email, ownerEmail) {
+			result.Comments[i].Avatar = ownerAvatar
 		}
 	}
 
@@ -175,46 +177,49 @@ func (s *CommentService) ReplyComment(ctx context.Context, parentID string, cont
 		Nickname:  siteInfo.Nickname,
 		Email:     siteInfo.Email,
 		URL:       siteInfo.URL,
-		Avatar:    siteInfo.Avatar,
 	}
 
 	return provider.PostComment(ctx, &newComment)
 }
 
 func (s *CommentService) getSiteOwnerInfo(ctx context.Context) domain.Comment {
-	// 默认值
-	info := domain.Comment{
-		Nickname: "Admin",
-		URL:      "",
-		Avatar:   "",
-	}
+	info := domain.Comment{Nickname: "Admin"}
 
-	// 从主题配置中获取
+	themeDomain := ""
 	if config, err := s.themeRepo.GetConfig(ctx); err == nil {
 		if config.SiteAuthor != "" {
 			info.Nickname = config.SiteAuthor
 		}
-		if config.SiteEmail != "" {
-			info.Email = config.SiteEmail
-		}
-		if config.Domain != "" {
-			info.URL = config.Domain
-		}
+		info.Email = config.SiteEmail
+		themeDomain = config.Domain
 	}
 
-	// 构造默认头像地址 (相对于域名的 /images/avatar.png)
-	// 如果 info.URL 是完整的 url (http/https)，则拼接
-	if info.URL != "" {
-		// 简单的 URL 拼接
-		domainUrl := info.URL
-		// remove trailing slash
-		if len(domainUrl) > 0 && domainUrl[len(domainUrl)-1] == '/' {
-			domainUrl = domainUrl[:len(domainUrl)-1]
+	var setting *domain.Setting
+	if s.settingRepo != nil {
+		if st, err := s.settingRepo.GetSetting(ctx); err == nil {
+			setting = &st
 		}
-		info.Avatar = fmt.Sprintf("%s/images/avatar.png", domainUrl)
 	}
+	info.URL = domain.SiteURL(themeDomain, setting)
 
 	return info
+}
+
+// ownerAvatarURL 基础配置里上传的博主头像（站点目录 images/avatar.png）在应用内的地址；
+// 未上传返回空。地址带文件修改时间，换头像后不会读到旧缓存。
+func (s *CommentService) ownerAvatarURL() string {
+	p := filepath.Join(s.appDir, "images", "avatar.png")
+	fi, err := os.Stat(p)
+	if err != nil || fi.IsDir() {
+		return ""
+	}
+	return fmt.Sprintf("/local-file?path=%s&t=%d", url.QueryEscape(p), fi.ModTime().Unix())
+}
+
+// isOwnerEmail 评论邮箱是否为站点邮箱（忽略大小写与首尾空白）。
+func isOwnerEmail(email, ownerEmail string) bool {
+	ownerEmail = strings.TrimSpace(ownerEmail)
+	return ownerEmail != "" && strings.EqualFold(strings.TrimSpace(email), ownerEmail)
 }
 
 // DeleteComment 删除评论

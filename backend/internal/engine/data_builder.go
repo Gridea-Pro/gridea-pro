@@ -312,19 +312,8 @@ func (b *TemplateDataBuilder) Build(ctx context.Context, posts []domain.Post, co
 	// 获取全局 Setting (包含真实的 CNAME 或 Domain)
 	globalDomain := config.Domain
 	if globalDomain == "" && b.settingRepo != nil {
-		setting, err := b.settingRepo.GetSetting(ctx)
-		if err == nil {
-			if setting.CNAME() != "" {
-				globalDomain = setting.CNAME()
-				if !strings.HasPrefix(globalDomain, "http") {
-					globalDomain = "https://" + globalDomain
-				}
-			} else if setting.Domain() != "" {
-				globalDomain = setting.Domain()
-				if !strings.HasPrefix(globalDomain, "http") {
-					globalDomain = "https://" + globalDomain // HTTPS 兜底
-				}
-			}
+		if setting, err := b.settingRepo.GetSetting(ctx); err == nil {
+			globalDomain = domain.SiteURL("", &setting)
 		}
 	}
 
