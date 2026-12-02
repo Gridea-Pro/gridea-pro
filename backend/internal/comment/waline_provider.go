@@ -2,8 +2,6 @@ package comment
 
 import (
 	"context"
-	"crypto/md5"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"gridea-pro/backend/internal/domain"
@@ -397,7 +395,7 @@ func (p *WalineProvider) convertComment(c walineComment) domain.Comment {
 		ArticleID: c.Url,
 		ParentID:  toString(c.Pid),
 		Email:     c.Mail,
-		Avatar:    p.getGravatar(c.Mail),
+		Avatar:    gravatarURL(c.Mail),
 	}
 }
 
@@ -446,13 +444,4 @@ func min(a, b int) int {
 		return a
 	}
 	return b
-}
-
-func (p *WalineProvider) getGravatar(email string) string {
-	if email == "" {
-		return ""
-	}
-	email = strings.TrimSpace(strings.ToLower(email))
-	hash := md5.Sum([]byte(email))
-	return fmt.Sprintf("https://cravatar.cn/avatar/%s?d=mp&v=1.4.14", hex.EncodeToString(hash[:]))
 }
