@@ -128,7 +128,7 @@
 
 <script lang="ts" setup>
 import { reactive, onMounted, ref } from 'vue'
-import { Plus } from 'lucide-vue-next'
+import { Plus } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useSiteStore } from '@/stores/site'
 import { toast } from '@/helpers/toast'

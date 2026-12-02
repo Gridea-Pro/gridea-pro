@@ -13,19 +13,8 @@ import json
 import sys
 
 # GHSA 编号 -> 豁免理由
-ALLOWLIST = {
-    # rolldown-vite（vite 别名，7.x）dev server / launch-editor 漏洞：仅影响开发者本机 `wails dev`，
-    # 不进用户安装包。修复版在 vite 8（rolldown 已并入正式版），属大版本迁移，迁移后整组删除。
-    "GHSA-4w7w-66w2-5vf9": "vite dev server 路径穿越，开发期",
-    "GHSA-v2wj-q39q-566r": "vite dev server fs.deny 绕过，开发期",
-    "GHSA-p9ff-h696-f583": "vite dev server WebSocket 文件读取，开发期",
-    "GHSA-rq7h-c2jc-7f22": "vite dev server fs.allow 绕过，开发期",
-    "GHSA-fx2h-pf6j-xcff": "vite dev server Windows 路径 fs.deny 绕过，开发期",
-    "GHSA-9jrq-w75r-8gcw": "vite dev server 自定义中间件跨源脚本执行，开发期",
-    "GHSA-v6wh-96g9-6wx3": "vite 内置 launch-editor（Windows UNC 路径），开发期",
-    "GHSA-698v-4r3x-3vcv": "vite 内置 launch-editor 参数转义，开发期",
-    "GHSA-r825-w8mm-5pxw": "vite 内置 launch-editor 参数误解析，开发期",
-    "GHSA-587h-7wmj-h5pm": "vite 内置 launch-editor 存在性检查绕过，开发期",
+ALLOWLIST: dict[str, str] = {
+    # 当前无豁免。新增时按文件头规则注明理由，上游修复后删除。
 }
 
 BLOCK_SEVERITIES = {"high", "critical"}

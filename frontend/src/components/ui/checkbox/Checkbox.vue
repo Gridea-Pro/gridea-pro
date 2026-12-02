@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { type CheckboxRootEmits, type CheckboxRootProps, CheckboxRoot, CheckboxIndicator, useForwardPropsEmits } from 'radix-vue'
-import { Check } from 'lucide-vue-next'
+import { Check } from '@lucide/vue'
 import { type HTMLAttributes, computed } from 'vue'
 import { cn } from '@/lib/utils'
 

@@ -253,7 +253,7 @@ Issues and pull requests are welcome. Please read [CONTRIBUTING.en.md](CONTRIBUT
 
 ### Build from source
 
-Requirements: Go 1.26+, Node.js 20.19+, [Wails v2](https://wails.io/)
+Requirements: Go 1.26+, Node.js 22.22+ (24 LTS recommended), [Wails v2](https://wails.io/)
 
 ```bash
 git clone https://github.com/Gridea-Pro/gridea-pro.git

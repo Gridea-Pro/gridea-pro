@@ -255,7 +255,7 @@ Gridea Pro 是 Gridea 的从零重写版本，独立开发，并非 Gridea 原�
 
 ### 从源码构建
 
-前置要求：Go 1.26+、Node.js 20.19+、[Wails v2](https://wails.io/)
+前置要求：Go 1.26+、Node.js 22.22+（推荐 24 LTS）、[Wails v2](https://wails.io/)
 
 ```bash
 git clone https://github.com/Gridea-Pro/gridea-pro.git

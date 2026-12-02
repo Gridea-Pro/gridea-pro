@@ -37,7 +37,7 @@
 ### 前置要求
 
 - [Go](https://go.dev/dl/) 1.26+
-- [Node.js](https://nodejs.org/) 20.19+
+- [Node.js](https://nodejs.org/) 22.22+（推荐 24 LTS）
 - [Wails CLI](https://wails.io/docs/gettingstarted/installation) v2
 - [Git](https://git-scm.com/)
 

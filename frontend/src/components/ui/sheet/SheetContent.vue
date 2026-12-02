@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { DialogContent, type DialogContentEmits, type DialogContentProps, DialogOverlay, DialogPortal, useForwardPropsEmits, DialogClose } from 'radix-vue'
-import { X } from 'lucide-vue-next'
+import { X } from '@lucide/vue'
 import { type HTMLAttributes, computed } from 'vue'
 import { type SheetVariants, sheetVariants } from '.'
 import { cn } from '@/lib/utils'
