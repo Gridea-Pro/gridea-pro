@@ -145,7 +145,19 @@ const SAMPLES: Array<{ name: string; md: string; expect?: string }> = [
   { name: 'escape-punct', md: 'a \\* b and \\_c\\_' },
   // HTML 实体：正文中的 < > & 不得被编码为实体
   { name: 'entities', md: 'if a < b && c > d then' },
-  { name: 'entities-generic', md: 'List<T> and Map<K, V> generics' },
+  // < 后随字母时以 \< 存储：原文 `<T>` 在 CommonMark 里是原始 HTML 标签（发布后被吞掉），
+  // 编辑器却按字面显示；\< 让发布结果与编辑器所见一致，且不可开启标签
+  { name: 'entities-generic', md: 'List<T> and Map<K, V> generics', expect: 'List\\<T> and Map\\<K, V> generics' },
+  { name: 'entities-generic-escaped', md: 'List\\<T> and a<b' , expect: 'List\\<T> and a\\<b' },
+  { name: 'entities-compare-eol', md: 'x >= 1 and y <= 2 and z <' },
+  // 相连的 << / >> 须转义第一个，否则发布端 Typographer 排成 « »
+  { name: 'entities-arrows', md: 'a <- b, c << d, e<=f, g >> h', expect: 'a <- b, c \\<< d, e\\<=f, g \\>> h' },
+  // 字面实体文本须原样往返，不得在下次加载时被解码成 < &
+  { name: 'entities-literal-text', md: 'write &amp;lt; or &amp;amp; to escape' },
+  { name: 'entities-ampersand', md: 'Tom & Jerry, R&D, a && b' },
+  // 行首字面 > 须保持转义，否则变成引用块
+  { name: 'gt-line-start', md: '\\> not a quote' },
+  { name: 'gt-list-item', md: '- \\> item text' },
   { name: 'entity-in-code', md: 'use `a < b` inline code' },
   // flanking：成对比较运算符不得被误判为方言
   { name: 'eq-compare', md: 'assert a == b and c == d here' },
@@ -340,6 +352,40 @@ function testDetails() {
   }
 }
 testDetails()
+
+// ── 正文实体还原的 XSS 不变量 ──────────
+// 后端发布走 goldmark.WithUnsafe()，正文里任何能开启 HTML 的未转义 < 都是存储型 XSS。
+// 正文文本节点（用户在编辑器里敲的字面）经 serialize → canonicalize 后不得出现可开启标签的 <，
+// 且重新解析须得到同样的文本。
+function testEntityXss() {
+  const texts = [
+    `<script>alert('xss')</script>`,
+    `<img src=x onerror=alert(1)>`,
+    `\\<script>alert(1)</script>`, // 字面反斜杠 + 标签：不得变成 \\<script>（转义反斜杠后暴露 <）
+    `a <!-- comment --> b`,
+    `<https://evil.example>`,
+    `</p><script>x</script>`,
+  ]
+  const OPENER_RE = /(?:^|[^\\])(?:\\\\)*<[A-Za-z!/?]/
+  for (const text of texts) {
+    const name = `entity-xss: ${text}`
+    try {
+      const docJson = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }
+      const out = canonicalizeMarkdown(manager.serialize(docJson))
+      if (OPENER_RE.test(out)) {
+        fails.push({ name, kind: 'DETAILS', detail: `  输出含可开启 HTML 的未转义 <：${JSON.stringify(out)}` })
+        continue
+      }
+      const back = (manager.parse(out) as any).content?.[0]?.content?.map((n: any) => n.text).join('')
+      if (back !== text) {
+        fails.push({ name, kind: 'DETAILS', detail: `  重新解析不一致：${JSON.stringify(back)}` })
+      }
+    } catch (e) {
+      fails.push({ name, kind: 'DETAILS', detail: `  ${(e as Error).message}` })
+    }
+  }
+}
+testEntityXss()
 
 // ── 对齐折叠/序列化幂等测试（编辑器 I/O 路径）──────────
 function testAlign() {

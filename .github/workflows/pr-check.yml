@@ -95,6 +95,12 @@ jobs:
       - name: ESLint（error 阻断，warning 不阻断）
         run: npm run lint
 
+      # 编辑器 Markdown 往返（无损 + 正文实体 XSS 不变量）与评论渲染；不依赖 wailsjs 绑定
+      - name: 编辑器 Markdown 往返与评论渲染测试
+        run: |
+          npm run test:md
+          npm run test:comment
+
   i18n-check:
     name: i18n-check
     runs-on: ubuntu-latest
