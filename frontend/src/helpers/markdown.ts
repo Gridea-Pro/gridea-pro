@@ -1,15 +1,47 @@
 import MarkdownIt from 'markdown-it'
+import type { MarkdownIt as MarkdownItInstance } from 'markdown-it'
 import MarkdownItKatex from '@iktakahiro/markdown-it-katex'
-import markdownItTocAndAnchor from 'markdown-it-toc-and-anchor'
 import MarkdownItTaskLists from 'markdown-it-task-lists'
 import MarkdownItMark from 'markdown-it-mark'
 import MarkdownItSup from 'markdown-it-sup'
 import MarkdownItSub from 'markdown-it-sub'
 import MarkdownItAbbr from 'markdown-it-abbr'
 import MarkdownItFootnote from 'markdown-it-footnote'
-// import MarkdownItImsize from 'markdown-it-imsize' // Disabled for browser compatibility
 import { full as MarkdownItEmoji } from 'markdown-it-emoji'
 import MarkdownItImplicitFigures from 'markdown-it-implicit-figures'
+
+/**
+ * 给标题加 id，规则与发布端 goldmark 的 AutoHeadingID 一致，预览 / 复制 HTML 的锚点才和网站相同：
+ * 取标题源码（多行取最后一行），只留 ASCII 字母数字并转小写，空白、`-`、`_` 记作 `-`，其余丢弃；
+ * 结果为空时用 `heading`；同一文档内重复时依次加 `-1`、`-2`。
+ */
+function goldmarkHeadingIds(md: MarkdownItInstance) {
+  md.core.ruler.push('goldmark_heading_ids', (state) => {
+    const used = new Set<string>()
+    const counters = new Map<string, number>()
+    const tokens = state.tokens
+    for (let i = 0; i < tokens.length - 1; i++) {
+      if (tokens[i].type !== 'heading_open') continue
+      const source = tokens[i + 1].content.split('\n').pop()!.trim()
+      let id = ''
+      for (const ch of source) {
+        if (/^[A-Za-z0-9]$/.test(ch)) id += ch.toLowerCase()
+        else if (/^[ \t\n\v\f\r_-]$/.test(ch)) id += '-'
+      }
+      if (!id) id = 'heading'
+      if (used.has(id)) {
+        let n = counters.get(id) ?? 0
+        let candidate: string
+        do candidate = `${id}-${++n}`
+        while (used.has(candidate))
+        counters.set(id, n)
+        id = candidate
+      }
+      used.add(id)
+      tokens[i].attrSet('id', id)
+    }
+  })
+}
 
 const markdownIt = new MarkdownIt({
   html: true,
@@ -26,9 +58,7 @@ markdownIt.validateLink = function (url) {
 }
 
 markdownIt.use(MarkdownItKatex)
-markdownIt.use(markdownItTocAndAnchor, {
-  anchorLink: false,
-})
+markdownIt.use(goldmarkHeadingIds)
 markdownIt.use(MarkdownItTaskLists, {
   label: true,
   labelAfter: true,
@@ -38,7 +68,6 @@ markdownIt.use(MarkdownItSup)
 markdownIt.use(MarkdownItSub)
 markdownIt.use(MarkdownItAbbr)
 markdownIt.use(MarkdownItFootnote)
-// markdownIt.use(MarkdownItImsize)
 markdownIt.use(MarkdownItEmoji)
 markdownIt.use(MarkdownItImplicitFigures, {
   dataType: true, // <figure data-type="image">, default: false
