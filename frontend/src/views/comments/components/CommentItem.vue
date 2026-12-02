@@ -9,8 +9,9 @@
                     :class="{ 'cursor-default': !comment.url, 'cursor-pointer': comment.url }"
                     @click="openLink($event, comment.url)">
                     <img
-:src="comment.avatar || generateAvatar(comment.nickname || comment.id)"
-                        class="w-10 h-10 rounded-full bg-secondary object-cover border border-border" alt="avatar" />
+:src="avatarSrc"
+                        class="w-10 h-10 rounded-full bg-secondary object-cover border border-border" alt="avatar"
+                        @error="avatarFailed = true" />
                     <div class="flex items-center gap-2 flex-wrap">
                         <span
 class="font-semibold text-foreground"
@@ -108,7 +109,7 @@ variant="default" class="text-xs px-4 h-8 border border-primary/10 rounded-full 
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Comment } from '@/types/comment'
 import { generateAvatar } from '@/utils/avatarGenerator'
@@ -132,6 +133,12 @@ const props = defineProps<{
     comment: Comment
     previewPort?: number
 }>()
+
+// 评论平台给的头像加载失败（如 Cravatar 对未注册邮箱返回 404）时退回生成头像
+const avatarFailed = ref(false)
+watch(() => props.comment.avatar, () => { avatarFailed.value = false })
+const avatarSrc = computed(() =>
+    (!avatarFailed.value && props.comment.avatar) || generateAvatar(props.comment.nickname || props.comment.id))
 
 const emit = defineEmits<{
     (e: 'reply', parentId: string, content: string, articleId: string): void
