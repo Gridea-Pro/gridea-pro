@@ -2,40 +2,92 @@
  * 把 Markdown 规整为「幂等的规范形式」：
  * - 表格：单元格最小内边距 `| a | b |`、分隔行 `---`、单元格内字面 `|` 转义为 `\|`，
  *   消除 marked 在表格列宽（尤其 CJK）上的非幂等抖动；
- * - HTML 实体：marked 序列化会把正文里的 `& < > " '` 编码成实体，这里在「非代码」区域反解回字面，
- *   避免改写用户源文件；
+ * - HTML 实体：marked 序列化会把正文里的 `& < > " '` 编码成实体，这里在「非代码」区域还原为
+ *   语义等价、最可读的字面（规则与安全不变量见 decodeTextEntities），避免改写用户源文件；
  * - 去行尾空白、去首尾空行。
  *
  * 全程**围栏代码块感知**（``` / ~~~）：围栏内一律原样，不做表格识别与实体反解。
  * 单元格/行内的代码跨度（`...`）也受保护。
  */
 
-function decodeBasicEntities(s: string): string {
-  // 安全：刻意不反解 &lt; / &gt;。@tiptap/markdown 会把正文里字面的 < > 序列化成 &lt; &gt;，
-  // 若在此无差别反解回 < >，会把作者刻意用 &lt;script&gt; 安全展示的代码样例变回可执行标签，
-  // 而后端发布走 goldmark.WithUnsafe() 会当真标签渲染 → 存储型 XSS（仅"加载→保存"就能触发）。
-  // 只反解不构成可执行标签的实体（引号、&amp;），接受"字面 < > 以 &lt; &gt; 形式往返存储"这一
-  // 更安全的默认——发布时 goldmark 会把 &lt; 渲染为字面 <，显示正确且不可执行。
-  return s
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&') // 必须最后，避免把 &amp;lt; 误并成 &lt; 之外的形态
+// 行首结构前缀（缩进、引用 >、列表标记）：其后的 > 会被解析成引用块，不能还原为字面。
+const LINE_START_PREFIX_RE = /^\s*(?:(?:>|[*+-]|\d+[.)])\s*)*$/
+// < 之后只有 = - 组成的串再接空白/行尾（a < b、x <= y、a <- b）：HTML 需紧跟字母或 ! / ?，
+// 自动链接不含空白且必须以 > 结束，因此这些形态都不可能开启任何结构，可以保留字面 <。
+// 不含 <：发布端 Typographer 会把相连的 << / >> 排成 « »，须转义其中第一个。
+const SAFE_LT_TAIL_RE = /^[=-]*(?:\s|$)/
+// &amp; 之后若紧跟实体名，还原成 & 会让字面文本 "&lt;" 在下次加载时被当成实体解码。
+const ENTITY_TAIL_RE = /^(?:[a-zA-Z][a-zA-Z0-9]*|#\d+|#[xX][0-9a-fA-F]+);/
+
+/**
+ * 把序列化器输出的实体还原为最可读、且语义不变的 Markdown 字面。单遍扫描，各实体互不串扰。
+ *
+ * 安全不变量：输出中任何未转义的 `<` 之后只能是 `=-` 串再接空白或行尾（SAFE_LT_TAIL_RE），
+ * 因而不可能开启 HTML 标签、注释、自动链接——后端发布走 goldmark.WithUnsafe() 会把原始 HTML
+ * 当真渲染，`<` 一旦被还原成可开启标签的形态，"加载→保存"就能把 &lt;script&gt; 样例变成存储型 XSS。
+ * - `&lt;`：后随 SAFE_LT_TAIL_RE → `<`；前一字符是 `\` → 保留实体（避免 `\\<` 把反斜杠吃掉后暴露 `<`）；
+ *   其余 → `\<`（CommonMark 反斜杠转义，渲染为字面 <，编辑器重新加载也解析为 <）。
+ * - `&gt;`：紧跟 `\` → 保留实体；位于行首结构前缀之后（会变引用块）或后随另一个 `>` → `\>`；
+ *   其余 → `>`。
+ *   `>` 自身不能开启任何 HTML 结构。
+ * - `&amp;`：后随实体名 → 保留；其余 → `&`。引号实体 → 字面引号。
+ */
+function decodeTextEntities(s: string, atLineStart: boolean): string {
+  let out = ''
+  let i = 0
+  while (i < s.length) {
+    if (s[i] !== '&') {
+      out += s[i]
+      i++
+      continue
+    }
+    const rest = s.slice(i)
+    const m = rest.match(/^&(?:lt|gt|amp|quot|apos|#0?39);/)
+    if (!m) {
+      out += '&'
+      i++
+      continue
+    }
+    const ent = m[0]
+    const after = s.slice(i + ent.length)
+    const prevIsBackslash = out.endsWith('\\')
+    switch (ent) {
+      case '&lt;':
+        if (prevIsBackslash) out += ent
+        else if (SAFE_LT_TAIL_RE.test(after)) out += '<'
+        else out += '\\<'
+        break
+      case '&gt;':
+        if (prevIsBackslash) out += ent
+        else if (atLineStart && LINE_START_PREFIX_RE.test(out)) out += '\\>'
+        else if (/^(?:&gt;|>)/.test(after))
+          out += '\\>' // >> 防 Typographer 排成 »
+        else out += '>'
+        break
+      case '&amp;':
+        out += ENTITY_TAIL_RE.test(after) ? ent : '&'
+        break
+      default:
+        out += ent === '&quot;' ? '"' : "'"
+    }
+    i += ent.length
+  }
+  return out
 }
 
 /** 仅在非行内代码（`...`/``..``）段反解实体 */
-function decodeEntitiesOutsideCode(line: string): string {
+function decodeEntitiesOutsideCode(line: string, isLine = true): string {
   const parts = line.split(/(`+)/)
   let fence = ''
   let result = ''
-  for (const p of parts) {
+  for (const [idx, p] of parts.entries()) {
     if (/^`+$/.test(p)) {
       if (!fence) fence = p
       else if (p === fence) fence = ''
       result += p
       continue
     }
-    result += fence ? p : decodeBasicEntities(p)
+    result += fence ? p : decodeTextEntities(p, isLine && idx === 0)
   }
   return result
 }
@@ -116,7 +168,7 @@ function normalizeTable(block: string[]): string[] {
   if (rows[1].length !== cols) return block
   const sep = rows[1].map((c) => `${c.startsWith(':') ? ':' : ''}---${c.endsWith(':') ? ':' : ''}`)
   const fmt = (cells: string[]) =>
-    `| ${cells.map((c) => escapeCellPipes(decodeEntitiesOutsideCode(c))).join(' | ')} |`
+    `| ${cells.map((c) => escapeCellPipes(decodeEntitiesOutsideCode(c, false))).join(' | ')} |`
   return [fmt(rows[0]), fmt(sep), ...rows.slice(2).map(fmt)]
 }
 
@@ -166,9 +218,11 @@ export function canonicalizeMarkdown(md: string): string {
     const skipDecode = isRawHtmlMarkerLine(t) || containsRawHtmlTag(t)
     out.push(skipDecode ? stripped : decodeEntitiesOutsideCode(stripped))
   }
-  return out
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .replace(/^(?:[ \t]*\n)+/, '')
-    .replace(/\s+$/g, '') + '\n'
+  return (
+    out
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .replace(/^(?:[ \t]*\n)+/, '')
+      .replace(/\s+$/g, '') + '\n'
+  )
 }
