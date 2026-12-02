@@ -108,7 +108,7 @@
 
 <script lang="ts" setup>
 import { reactive, ref, computed, onMounted } from 'vue'
-import { Upload } from 'lucide-vue-next'
+import { Upload } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from '@/helpers/toast'
 import FooterBox from '@/components/FooterBox/index.vue'

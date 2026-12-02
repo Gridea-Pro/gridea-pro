@@ -261,7 +261,7 @@
 
 <script lang="ts" setup>
 import { ref, reactive, computed, onMounted, watch } from 'vue'
-import { Plus, Minus, Upload, RotateCcw } from 'lucide-vue-next'
+import { Plus, Minus, Upload, RotateCcw } from '@lucide/vue'
 import type { IThemeConfigItem } from '@/interfaces/theme'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'

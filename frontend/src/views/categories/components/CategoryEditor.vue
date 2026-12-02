@@ -64,7 +64,7 @@ variant="default"
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ImagePlus } from 'lucide-vue-next'
+import { ImagePlus } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useSiteStore } from '@/stores/site'
 import { DEFAULT_CATEGORY_PATH } from '@/helpers/constants'

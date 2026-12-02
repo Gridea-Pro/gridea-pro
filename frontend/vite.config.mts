@@ -15,8 +15,8 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      '@': resolve(__dirname, 'src'),
-      'wailsjs': resolve(__dirname, 'src/wailsjs'),
+      '@': resolve(import.meta.dirname, 'src'),
+      'wailsjs': resolve(import.meta.dirname, 'src/wailsjs'),
     },
   },
   css: {
@@ -35,11 +35,17 @@ export default defineConfig({
     target: 'es2020',
     cssCodeSplit: true,
     sourcemap: false,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          'vendor': ['vue', 'vue-router', 'pinia'],
-          'markdown': ['markdown-it'],
+        // Rolldown 不支持对象形式的 manualChunks；按模块路径分组，含各自的传递依赖
+        codeSplitting: {
+          groups: [
+            { name: 'vendor', test: /[\\/]node_modules[\\/](vue|@vue|vue-router|pinia)[\\/]/ },
+            {
+              name: 'markdown',
+              test: /[\\/]node_modules[\\/](markdown-it|mdurl|uc\.micro|linkify-it|entities|punycode\.js)[\\/]/,
+            },
+          ],
         },
       },
     },

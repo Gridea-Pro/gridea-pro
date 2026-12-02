@@ -173,7 +173,7 @@
 
 <script lang="ts" setup>
 import { computed, ref, watch, nextTick } from 'vue'
-import { Upload } from 'lucide-vue-next'
+import { Upload } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

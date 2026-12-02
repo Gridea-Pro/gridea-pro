@@ -10,7 +10,6 @@
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
     "sourceMap": true,
-    "baseUrl": ".",
     "skipLibCheck": true,
     "allowJs": false,
     "checkJs": false,
@@ -23,10 +22,10 @@
     ],
     "paths": {
       "@/*": [
-        "src/*"
+        "./src/*"
       ],
       "wailsjs/*": [
-        "src/wailsjs/*"
+        "./src/wailsjs/*"
       ]
     },
     "lib": [

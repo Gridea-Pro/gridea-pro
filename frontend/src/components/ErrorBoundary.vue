@@ -44,7 +44,7 @@
 <script setup lang="ts">
 import { ref, nextTick, onErrorCaptured } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertTriangle, RefreshCw, Copy, ChevronDown } from 'lucide-vue-next'
+import { AlertTriangle, RefreshCw, Copy, ChevronDown } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { reportError, formatDiagnostics, type ReportedError } from '@/helpers/errorReporter'
 
