@@ -16,10 +16,20 @@ export function generateAvatar(seed: string): string {
   const avatar = new Avatar(micah, {
     seed,
     flip: 'none',
-    backgroundColor: ['#b6e3f4', '#c0aedc', '#d1d4f9', '#ffd5dc', '#ffdfbf'],
+    backgroundColor: [
+      '#b6e3f4', '#c0aedc', '#d1d4f9', '#ffd5dc', '#ffdfbf',
+      '#e7e5e4', '#f5f5f4', '#dcfce7', '#fef3c7', '#e0f2fe',
+    ],
     backgroundColorFill: 'linear',
     backgroundColorAngle: [0, 330],
-    baseColor: ['#ac6651', '#f9c9b6'],
+    baseColor: ['#f9c9b6'],
+    hairVariant: ['fonze', 'full', 'pixie'],
+    hairColor: [
+      '#6bd9e9', '#77311d', '#9287ff', '#ac6651', '#000000', '#d2eff3',
+      '#e0ddff', '#f4d150', '#f9c9b6', '#fc909f', '#ffeba4', '#ffedef',
+    ],
+    eyesVariant: ['eyes', 'eyesShadow', 'round', 'smiling', 'smilingShadow'],
+    mouthVariant: ['smile', 'smirk', 'laughing'],
     facialHairProbability: 0,
   })
 
