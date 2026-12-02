@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"gridea-pro/backend/internal/utils/katexjs"
 	"strings"
 	"testing"
 
@@ -51,6 +52,31 @@ func TestInjectKatexCSS_AlreadyHasLink(t *testing.T) {
 	out := newPP(true).injectKatexCSS(in)
 	if strings.Count(out, "katex.min.css") != 1 {
 		t.Fatalf("主题已引 katex CSS 时不应再注入:\n%s", out)
+	}
+}
+
+// TestInjectKatexCSS_AlignsVersionedThemeLink 主题写死旧版本的 CDN 链接 → 换成内嵌版本；
+// 已是内嵌版本或无版本号（本地文件）的链接保持原样；开关关时不动主题的链接。
+func TestInjectKatexCSS_AlignsVersionedThemeLink(t *testing.T) {
+	body := `</head><body><span class="katex"></span></body></html>`
+	aligned := `<link rel="stylesheet" href="` + katexCSSURL + `" crossorigin="anonymous">`
+	cases := []struct{ name, link, want string }{
+		{"cdnjs", `<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.10.0/katex.min.css">`, aligned},
+		// 带 SRI 哈希的旧链接：哈希必须一并去掉，否则浏览器拒绝加载新文件
+		{"jsdelivr-sri", `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6" crossorigin="anonymous">`, aligned},
+		{"same-version", `<link href="https://unpkg.com/katex@` + katexjs.Version + `/dist/katex.css">`,
+			`<link href="https://unpkg.com/katex@` + katexjs.Version + `/dist/katex.css">`},
+		{"local", `<link href="/assets/katex.min.css">`, `<link href="/assets/katex.min.css">`},
+	}
+	for _, c := range cases {
+		out := newPP(true).injectKatexCSS(`<html><head>` + c.link + body)
+		if !strings.Contains(out, c.want) || strings.Count(out, "<link") != 1 || strings.Contains(out, "integrity") {
+			t.Errorf("%s:\n%s", c.name, out)
+		}
+	}
+	old := `<html><head><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.10.0/katex.min.css">` + body
+	if out := newPP(false).injectKatexCSS(old); out != old {
+		t.Errorf("开关关时不应改动主题链接:\n%s", out)
 	}
 }
 
