@@ -7,6 +7,7 @@
 import type { Extensions } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
+import { createEditorMarked } from '../markdown/marked'
 import { createImage, ImageHtmlParser } from './ResizableImage'
 import { CharacterCount } from '@tiptap/extension-character-count'
 import Link from '@tiptap/extension-link'
@@ -163,10 +164,9 @@ export function buildExtensions(options: BuildEditorOptions): Extensions {
     ),
 
     // Markdown 往返（必须在最后，读取各扩展的 renderMarkdown/parseMarkdown）
-    // breaks:true 对齐 Gridea 的 helpers/markdown（markdown-it breaks:true），避免段内单换行漂移
     Markdown.configure({
       indentation: { style: 'space', size: 2 },
-      markedOptions: { gfm: true, breaks: true },
+      marked: createEditorMarked(),
     }),
   ]
 }

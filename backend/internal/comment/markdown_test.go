@@ -28,6 +28,11 @@ func TestMarkdownToHTML(t *testing.T) {
 			want: []string{`<a href="https://are.ink">博客</a>`, `<a href="https://gridea.pro">`},
 		},
 		{
+			name: "紧挨中文标点的粗体",
+			in:   "**一家之言。**很有道理",
+			want: []string{"<strong>一家之言。</strong>很有道理"},
+		},
+		{
 			name:    "原始 HTML 与危险链接不输出",
 			in:      "<script>alert(1)</script>\n\n[点我](javascript:alert(1))",
 			notWant: []string{"<script>", "javascript:"},

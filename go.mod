@@ -20,6 +20,7 @@ require (
 	github.com/minio/selfupdate v0.6.0
 	github.com/mozillazg/go-pinyin v0.21.0
 	github.com/pkg/sftp v1.13.13
+	github.com/tats-u/goldmark-cjk-friendly/v2 v2.0.3
 	github.com/tdewolff/minify/v2 v2.25.0
 	github.com/typomedia/lessgo v0.1.1
 	github.com/wailsapp/wails/v2 v2.17.1

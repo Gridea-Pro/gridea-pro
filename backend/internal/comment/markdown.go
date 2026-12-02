@@ -2,6 +2,7 @@ package comment
 
 import (
 	"bytes"
+	cjkfriendly "github.com/tats-u/goldmark-cjk-friendly/v2"
 
 	"github.com/yuin/goldmark"
 	emoji "github.com/yuin/goldmark-emoji"
@@ -17,7 +18,7 @@ import (
 //
 // 不开 WithUnsafe：源码里的原始 HTML 会被省略、javascript: 等危险链接不输出 href。
 var replyMarkdown = goldmark.New(
-	goldmark.WithExtensions(extension.GFM, emoji.New(emoji.WithRenderingMethod(emoji.Unicode))),
+	goldmark.WithExtensions(extension.GFM, cjkfriendly.CJKFriendlyEmphasisAndStrikethrough, emoji.New(emoji.WithRenderingMethod(emoji.Unicode))),
 	goldmark.WithRendererOptions(html.WithHardWraps()),
 )
 
