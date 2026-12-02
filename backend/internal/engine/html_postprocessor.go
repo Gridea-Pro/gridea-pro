@@ -7,6 +7,7 @@ import (
 	"gridea-pro/backend/internal/template"
 	"gridea-pro/backend/internal/utils/katexjs"
 	"gridea-pro/backend/internal/version"
+	"regexp"
 	"strings"
 )
 
@@ -269,19 +270,39 @@ func (p *HtmlPostProcessor) injectKatexCSS(html string) string {
 	if !strings.Contains(html, `class="katex`) {
 		return html
 	}
-	// 已有 katex 样式则跳过（主题自带 / 用户自定义已注入）
+	// 主题已自带 katex 样式：不重复注入，但版本化的链接要对齐到内嵌版本
 	if strings.Contains(html, "katex.min.css") || strings.Contains(html, "katex.css") {
-		return html
+		return alignKatexCSSVersion(html)
 	}
 	idx := strings.LastIndex(strings.ToLower(html), "</head>")
 	if idx == -1 {
 		return html
 	}
-	link := fmt.Sprintf(
-		`<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@%s/dist/katex.min.css" crossorigin="anonymous">`+"\n",
-		katexjs.Version,
-	)
+	link := `<link rel="stylesheet" href="` + katexCSSURL + `" crossorigin="anonymous">` + "\n"
 	return html[:idx] + link + html[idx:]
+}
+
+var katexCSSURL = "https://cdn.jsdelivr.net/npm/katex@" + katexjs.Version + "/dist/katex.min.css"
+
+// katexLinkRe 匹配引用 katex 样式表的 <link> 标签，子组 1 为 href 值。
+var katexLinkRe = regexp.MustCompile(`(?i)<link\b[^>]*?\bhref\s*=\s*["']([^"']*katex(?:\.min)?\.css)["'][^>]*>`)
+
+// katexVersionInURLRe 识别 CDN 路径里的版本号：jsdelivr/unpkg 的 katex@x.y.z，cdnjs 等的 KaTeX/x.y.z/。
+var katexVersionInURLRe = regexp.MustCompile(`(?i)katex(?:@|/)(\d+\.\d+\.\d+)\b`)
+
+// alignKatexCSSVersion 把主题模板里写死其他版本的 katex CSS 链接换成内嵌版本的 CDN 链接。
+// 公式由服务端用内嵌 KaTeX 渲染，标记结构随版本变化（0.18 起内部类名带 katex- 前缀），
+// 旧版 CSS 认不出新标记，公式会排版错乱。替换后的标签不保留 integrity：原哈希对应旧文件，
+// 留着浏览器会拒绝加载。没有版本号的链接（主题自带的本地文件）无从判断，保持原样。
+func alignKatexCSSVersion(html string) string {
+	return katexLinkRe.ReplaceAllStringFunc(html, func(tag string) string {
+		href := katexLinkRe.FindStringSubmatch(tag)[1]
+		v := katexVersionInURLRe.FindStringSubmatch(href)
+		if v == nil || v[1] == katexjs.Version {
+			return tag
+		}
+		return `<link rel="stylesheet" href="` + katexCSSURL + `" crossorigin="anonymous">`
+	})
 }
 
 // orderedJSON 按给定顺序生成 JSON 字符串（保持属性语义排序，而非字母序）
