@@ -266,8 +266,9 @@ func Run(assets embed.FS, version string) {
 		StartHidden:      true,
 		OnStartup: func(ctx context.Context) {
 			appCtx = ctx // Capture context
-			services.Startup(ctx)
-			application.Startup(ctx)
+
+			// 前端可能在 Startup 期间就发出这些事件（Wails 在各平台都是 OnStartup 与页面加载并行），
+			// 监听必须先于耗时的 Startup 注册，否则事件会被静默丢弃。
 
 			// 前端未被 ErrorBoundary 消化的错误在此汇总，便于用户反馈时从应用日志取证
 			wailsRuntime.EventsOn(ctx, "renderer-error", func(optionalData ...interface{}) {
@@ -289,6 +290,9 @@ func Run(assets embed.FS, version string) {
 					}
 				})
 			}
+
+			services.Startup(ctx)
+			application.Startup(ctx)
 		},
 		// StartHidden 下窗口需显式显示。前端 safeWindowShow 受 Wails 运行时注入时序影响，
 		// 挂载时机早于运行时就绪时会跳过显示，导致主窗口永久隐藏（#102）。

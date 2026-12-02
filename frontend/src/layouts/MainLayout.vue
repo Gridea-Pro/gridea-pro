@@ -848,9 +848,6 @@ onMounted(async () => {
     return
   }
 
-  // 启动时同步当前语言到后端，以便原生菜单使用正确的语言
-  EventsEmit('app:change-locale', locale.value)
-
   // Listen to events
   EventsOn('app-site-loaded', (result: any) => {
     console.log('app-site-loaded', result)
@@ -966,6 +963,10 @@ onMounted(async () => {
     }
   }
   if (unmounted) return
+
+  // 同步当前语言到后端以重建原生菜单。必须在首次 LoadSite 返回之后发：
+  // LoadSite 返回意味着后端 Startup 已完成、监听已注册，此前发出的一次性事件会被丢弃
+  EventsEmit('app:change-locale', locale.value)
 
   // 启动后尝试检查更新：有新版本且不是已跳过的版本时自动弹窗
   checkUpdate({ autoOpen: true })
