@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it'
+import MarkdownItCjkFriendly from 'markdown-it-cjk-friendly'
 import DOMPurify from 'dompurify'
 import { parseEmoji } from '@/utils/emoji'
 
@@ -10,7 +11,7 @@ import { parseEmoji } from '@/utils/emoji'
 // - 已是 HTML：直接净化，不再过 Markdown（否则标签会被转义成文字显示出来）
 // - Markdown / 纯文本：解码实体后渲染（源码中的原始 HTML 不解析），再净化
 // markdown-it 默认的 validateLink 已拒绝 javascript: / vbscript: / file: 及非图片 data: 链接
-const commentMd = new MarkdownIt({ html: false, breaks: true, linkify: true })
+const commentMd = new MarkdownIt({ html: false, breaks: true, linkify: true }).use(MarkdownItCjkFriendly)
 
 const commentPurify = DOMPurify(window)
 

@@ -1,6 +1,7 @@
 import MarkdownIt from 'markdown-it'
 import type { MarkdownIt as MarkdownItInstance } from 'markdown-it'
 import MarkdownItKatex from '@iktakahiro/markdown-it-katex'
+import MarkdownItCjkFriendly from 'markdown-it-cjk-friendly'
 import MarkdownItTaskLists from 'markdown-it-task-lists'
 import MarkdownItMark from 'markdown-it-mark'
 import MarkdownItSup from 'markdown-it-sup'
@@ -57,6 +58,8 @@ markdownIt.validateLink = function (url) {
   return BAD_PROTO_RE.test(url) ? (!!GOOD_DATA_RE.test(url)) : true
 }
 
+// 紧挨中文标点的 ** / ~~ 按强调识别，与发布端 goldmark-cjk-friendly 同规则
+markdownIt.use(MarkdownItCjkFriendly)
 markdownIt.use(MarkdownItKatex)
 markdownIt.use(goldmarkHeadingIds)
 markdownIt.use(MarkdownItTaskLists, {

@@ -37,9 +37,15 @@ const { buildExtensions } = await import('../src/components/editor/extensions/in
 const { canonicalizeMarkdown } = await import('../src/components/editor/markdown/canonicalize.ts')
 const { foldDetailsContent, foldAlignContent } = await import('../src/components/editor/markdown/foldDetails.ts')
 
+const { createEditorMarked } = await import('../src/components/editor/markdown/marked.ts')
+
+// 与生产 Markdown.configure 同一个 marked 配置（breaks + CJK 友好强调）
 const manager = new (MarkdownManager as unknown as {
-  new (o: { extensions: unknown[] }): { parse(md: string): unknown; serialize(json: unknown): string }
-})({ extensions: buildExtensions({ content: '', placeholder: '', upload: async () => '' }) })
+  new (o: { extensions: unknown[]; marked: unknown }): { parse(md: string): unknown; serialize(json: unknown): string }
+})({
+  extensions: buildExtensions({ content: '', placeholder: '', upload: async () => '' }),
+  marked: createEditorMarked(),
+})
 
 // 与生产 getMarkdown 同一条规范化管线
 function roundtrip(md: string): string {
@@ -98,6 +104,9 @@ function firstDiff(a: string, b: string): string {
 const SAMPLES: Array<{ name: string; md: string; expect?: string }> = [
   { name: 'heading', md: '# H1\n\n## H2\n\n### H3' },
   { name: 'emphasis', md: 'a **bold** and *italic* and `code` and ~~strike~~ text' },
+  { name: 'cjk-bold-punct', md: '他说**一家之言。**很有道理' },
+  { name: 'cjk-bold-quote', md: '这是**“引用”**吧' },
+  { name: 'cjk-strike-punct', md: '~~删掉。~~后面' },
   { name: 'highlight', md: 'a ==marked== word' },
   { name: 'highlight-spaces', md: 'a ==b and c== word' },
   { name: 'subsup', md: 'H~2~O and x^2^' },
@@ -428,6 +437,29 @@ function testAlign() {
   }
 }
 testAlign()
+
+// ── CJK 友好强调：紧挨中文标点的 ** / ~~ 必须解析成强调，而不是字面星号 ──
+function testCjkEmphasis() {
+  const cases = [
+    { name: 'cjk-bold-mark', md: '他说**一家之言。**很有道理', mark: 'bold', text: '一家之言。' },
+    { name: 'cjk-bold-quote-mark', md: '这是**“引用”**吧', mark: 'bold', text: '“引用”' },
+    { name: 'cjk-italic-mark', md: '*斜体。*后', mark: 'italic', text: '斜体。' },
+    { name: 'cjk-strike-mark', md: '~~删掉。~~后面', mark: 'strike', text: '删掉。' },
+    // 拉丁文仍按 CommonMark：不应被识别为强调
+    { name: 'latin-bold-unchanged', md: 'a **b.**c', mark: null, text: 'a **b.**c' },
+  ]
+  for (const c of cases) {
+    const doc = manager.parse(c.md) as any
+    const inline: any[] = doc.content?.[0]?.content ?? []
+    const hit = c.mark
+      ? inline.find((n) => n.text === c.text && n.marks?.some((m: any) => m.type === c.mark))
+      : inline.length === 1 && inline[0].text === c.text && !inline[0].marks?.length
+    if (!hit) {
+      fails.push({ name: c.name, kind: 'DIALECT', detail: `  解析结果：${JSON.stringify(inline)}` })
+    }
+  }
+}
+testCjkEmphasis()
 
 // ── 编辑器交互产物的序列化健壮性（markdown 解析不会产生这些形态，必须单独构造）──
 // 空段落曾触发 renderChildren(node) 无 content 时的无限递归（栈溢出 → getMarkdown 返回空）

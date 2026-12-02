@@ -2,6 +2,7 @@ package utils
 
 import (
 	"bytes"
+	cjkfriendly "github.com/tats-u/goldmark-cjk-friendly/v2"
 	"regexp"
 	"strings"
 
@@ -81,14 +82,14 @@ func emojiExtension() goldmark.Extender {
 
 func init() {
 	mdSafe = goldmark.New(
-		goldmark.WithExtensions(extension.GFM, extension.Typographer, extension.Footnote, KatexExtension(), DialectExtension(), SmartQuoteExtension(), emojiExtension()),
+		goldmark.WithExtensions(extension.GFM, cjkfriendly.CJKFriendlyEmphasisAndStrikethrough, extension.Typographer, extension.Footnote, KatexExtension(), DialectExtension(), SmartQuoteExtension(), emojiExtension()),
 		goldmark.WithParserOptions(parser.WithAutoHeadingID()),
 		linkGuardOption(),
 		goldmark.WithRendererOptions(html.WithHardWraps(), html.WithXHTML()),
 	)
 
 	mdUnsafe = goldmark.New(
-		goldmark.WithExtensions(extension.GFM, extension.Typographer, extension.Footnote, KatexExtension(), DialectExtension(), SmartQuoteExtension(), emojiExtension()),
+		goldmark.WithExtensions(extension.GFM, cjkfriendly.CJKFriendlyEmphasisAndStrikethrough, extension.Typographer, extension.Footnote, KatexExtension(), DialectExtension(), SmartQuoteExtension(), emojiExtension()),
 		goldmark.WithParserOptions(parser.WithAutoHeadingID()),
 		linkGuardOption(),
 		goldmark.WithRendererOptions(

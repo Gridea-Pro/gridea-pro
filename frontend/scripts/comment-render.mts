@@ -41,6 +41,11 @@ const cases: Case[] = [
     want: ['<strong>粗体</strong>', '<code>代码</code>', '<blockquote>', '<li>列表</li>'],
   },
   {
+    name: '紧挨中文标点的粗体',
+    input: '**一家之言。**很有道理',
+    want: ['<strong>一家之言。</strong>很有道理'],
+  },
+  {
     name: '「>引用」缺空格也识别为引用',
     input: '>被引用的话\n\n回复',
     want: ['<blockquote>'],
