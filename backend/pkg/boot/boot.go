@@ -8,7 +8,6 @@ import (
 	"gridea-pro/backend/internal/config"
 	"gridea-pro/backend/internal/facade"
 	"gridea-pro/backend/internal/localfileauth"
-	"gridea-pro/backend/internal/service"
 	versionpkg "gridea-pro/backend/internal/version"
 	"log"
 	"net/http"
@@ -207,9 +206,7 @@ func Run(assets embed.FS, version string) {
 	// 在初始化 Services 前先确保站点脚手架落盘：
 	// NewAppServices 会立即读取 tags.json / categories.json 做重复审计，若在 InitSite 之前执行，
 	// 全新目录尚未拷贝默认文件，仓库会把空列表缓存为 loaded=true，导致首次启动读不到默认数据。
-	if scaffoldErr := service.NewScaffoldService(assets).InitSite(appDir); scaffoldErr != nil {
-		log.Printf("Warning: Pre-init scaffold failed: %v", scaffoldErr)
-	}
+	preInitSite(assets, appDir)
 
 	// 初始化 Services (Facade)
 	services := facade.NewAppServices(appDir, assets)
