@@ -56,13 +56,16 @@ type manifest struct {
 // RenderManifest 生成 manifest.json
 // language 从主题配置的站点语言获取
 func (g *PwaGenerator) RenderManifest(buildDir string, setting *domain.PwaSetting, siteName, siteLanguage string) error {
-	themeColor := setting.ThemeColor
-	if themeColor == "" {
-		themeColor = "#ffffff"
-	}
-	bgColor := setting.BackgroundColor
-	if bgColor == "" {
-		bgColor = "#ffffff"
+	// 颜色不合法（如少一位的 #00000）时浏览器会忽略整个字段，这里退回默认值并提示
+	themeColor := normalizeHexColor(setting.ThemeColor, "#ffffff")
+	bgColor := normalizeHexColor(setting.BackgroundColor, "#ffffff")
+	for _, c := range []struct{ label, value, used string }{
+		{"主题色", setting.ThemeColor, themeColor},
+		{"背景色", setting.BackgroundColor, bgColor},
+	} {
+		if c.value != "" && normalizeHexColor(c.value, "") == "" {
+			g.logger.Warn(fmt.Sprintf("PWA %s %q 不是有效的颜色，已改用 %s", c.label, c.value, c.used))
+		}
 	}
 	appName := setting.AppName
 	if appName == "" {

@@ -467,6 +467,13 @@ func (p *HtmlPostProcessor) injectBody(html string) string {
 	return html
 }
 
+// cdnURLRe 匹配 src/href 属性里以站内媒体目录开头的地址
+var cdnURLRe = regexp.MustCompile(`((?:src|href)=["'])(/(?:images|post-images|media)/)`)
+
+// cdnExcludedPrefixes 是构建时生成、只存在于站点输出目录的文件（PWA 图标、iOS 启动图）。
+// 图片 CDN 只同步站点源目录里的 images / post-images / media，这些文件不在 CDN 上，改写后会 404
+var cdnExcludedPrefixes = []string{"/images/icons/", splashDir}
+
 // rewriteCdnURLs 将静态资源路径替换为 CDN 地址
 func (p *HtmlPostProcessor) rewriteCdnURLs(html string) string {
 	if p.cdnSetting == nil || !p.cdnSetting.Enabled {
@@ -478,20 +485,26 @@ func (p *HtmlPostProcessor) rewriteCdnURLs(html string) string {
 		return html
 	}
 
-	// 需要替换的路径前缀
-	paths := []string{"/images/", "/post-images/", "/media/"}
-	// 需要替换的 HTML 属性上下文
-	prefixes := []string{`src="`, `src='`, `href="`, `href='`}
-
-	for _, path := range paths {
-		for _, prefix := range prefixes {
-			old := prefix + path
-			newVal := prefix + cdnBase + path
-			html = strings.ReplaceAll(html, old, newVal)
+	var sb strings.Builder
+	last := 0
+	for _, m := range cdnURLRe.FindAllStringSubmatchIndex(html, -1) {
+		pathStart := m[4]
+		excluded := false
+		for _, prefix := range cdnExcludedPrefixes {
+			if strings.HasPrefix(html[pathStart:], prefix) {
+				excluded = true
+				break
+			}
 		}
+		if excluded {
+			continue
+		}
+		sb.WriteString(html[last:pathStart])
+		sb.WriteString(cdnBase)
+		last = pathStart
 	}
-
-	return html
+	sb.WriteString(html[last:])
+	return sb.String()
 }
 
 // buildCdnBase 构建 CDN 基础 URL
@@ -583,6 +596,11 @@ func (p *HtmlPostProcessor) injectPwa(html string) string {
 	// 标准 favicon 192x192（构建时统一生成到固定路径）
 	icon192 := "/images/icons/icon-192x192.png"
 	sb.WriteString(fmt.Sprintf(`<link rel="icon" type="image/png" sizes="192x192" href="%s">`+"\n", escapeAttr(icon192)))
+
+	// iOS 启动画面：iOS 不用 manifest 的背景色，没有匹配设备的启动图就先白屏（图片由 RenderAppleSplash 生成）
+	for _, screen := range appleSplashScreens {
+		sb.WriteString(fmt.Sprintf(`<link rel="apple-touch-startup-image" media="%s" href="%s">`+"\n", escapeAttr(screen.Media()), escapeAttr(screen.Href())))
+	}
 
 	// Windows 磁贴
 	if p.pwaSetting.ThemeColor != "" {

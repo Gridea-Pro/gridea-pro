@@ -447,6 +447,12 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 			}
 			return nil
 		}},
+		{"PWA iOS 启动图", func() error {
+			if pwaSetting.Enabled {
+				return s.pwaGenerator.RenderAppleSplash(buildDir, &pwaSetting)
+			}
+			return nil
+		}},
 		{"PWA ServiceWorker(sw.js)", func() error {
 			if pwaSetting.Enabled {
 				return s.pwaGenerator.RenderServiceWorker(buildDir)
