@@ -251,8 +251,7 @@ func (s *OAuthService) runCallbackServer(ctx context.Context, listener net.Liste
 
 		errParam := r.URL.Query().Get("error")
 		if errParam != "" {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			fmt.Fprint(w, oauthResultHTML(false, providerID, lang, errParam, "", ""))
+			writeOAuthResult(w, false, providerID, lang, errParam, "", "")
 			runtime.EventsEmit(ctx, "oauth:error", map[string]string{"provider": providerID, "error": errParam})
 			return
 		}
@@ -260,7 +259,7 @@ func (s *OAuthService) runCallbackServer(ctx context.Context, listener net.Liste
 		code := r.URL.Query().Get("code")
 		state := r.URL.Query().Get("state")
 		if state != expectedState {
-			fmt.Fprint(w, oauthResultHTML(false, providerID, lang, "state 验证失败，请重新授权", "", ""))
+			writeOAuthResult(w, false, providerID, lang, "state 验证失败，请重新授权", "", "")
 			return
 		}
 
@@ -269,8 +268,7 @@ func (s *OAuthService) runCallbackServer(ctx context.Context, listener net.Liste
 		client := newHTTPClient(s.currentProxyURL())
 		tokenResp, err := p.ExchangeCode(client, code, redirectURI)
 		if err != nil {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			fmt.Fprint(w, oauthResultHTML(false, providerID, lang, err.Error(), "", ""))
+			writeOAuthResult(w, false, providerID, lang, err.Error(), "", "")
 			runtime.EventsEmit(ctx, "oauth:error", map[string]string{"provider": providerID, "error": err.Error()})
 			return
 		}
@@ -278,7 +276,7 @@ func (s *OAuthService) runCallbackServer(ctx context.Context, listener net.Liste
 		// 存入 Keychain
 		credKey := providerID + ":" + primaryCredField(providerID)
 		if err := s.credService.Set(credKey, tokenResp.AccessToken); err != nil {
-			fmt.Fprint(w, oauthResultHTML(false, providerID, lang, "存储凭证失败: "+err.Error(), "", ""))
+			writeOAuthResult(w, false, providerID, lang, "存储凭证失败: "+err.Error(), "", "")
 			return
 		}
 
@@ -313,8 +311,7 @@ func (s *OAuthService) runCallbackServer(ctx context.Context, listener net.Liste
 			"extraConfig": extraConfig,
 		})
 
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprint(w, oauthResultHTML(true, providerID, lang, "", userInfo.Username, userInfo.AvatarURL))
+		writeOAuthResult(w, true, providerID, lang, "", userInfo.Username, userInfo.AvatarURL)
 	})
 
 	server.Serve(listener)

@@ -1,19 +1,28 @@
 package service
 
-// oauthResultHTML 生成 OAuth 回调结果页面 HTML
-// lang: 客户端语言，zh/zh-CN/zh-cn 显示中文，其他显示英文
-func oauthResultHTML(success bool, providerID, lang, errMsg, username, avatarURL string) string {
-	platformName := platformDisplayNames[providerID]
-	if platformName == "" {
-		platformName = providerID
-	}
+import (
+	"html/template"
+	"net/http"
+	"strings"
+)
 
-	t := oauthTextsEN
-	if isZhLang(lang) {
-		t = oauthTextsZH
-	}
+// oauthResultTmpl 用 html/template 生成回调页：错误信息、用户名、头像地址都来自 URL 参数或第三方平台，
+// 必须按所在上下文自动转义（文本转义、src 属性拦截 javascript: 等危险协议），禁止再用字符串拼接。
+var oauthResultTmpl = template.Must(template.New("oauth").Parse(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Gridea Pro - {{.Platform}} {{.Title}}</title><link rel="icon" href="https://www.gridea.pro/favicon.ico">
+<style>` + oauthPageStyle + `</style></head>
+<body><div class="card">
+<div class="brand"><img src="https://www.gridea.pro/gridea-pro.png" alt="Gridea Pro" onerror="this.style.display='none'" /><div class="brand-name">Gridea Pro</div></div>
+{{if .Success}}<div class="status-icon ok"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></div>
+<div class="title">{{.Platform}} {{.Title}}</div>
+<div class="user-row">{{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="" />{{end}}<span>{{.Username}} {{.Connected}}</span></div>
+<div class="hint">{{.Hint}}</div>
+{{else}}<div class="status-icon fail"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></div>
+<div class="title fail">{{.Platform}} {{.Title}}</div>
+<div class="err">{{.ErrMsg}}</div>
+{{end}}<div class="divider"></div><div class="footer">Gridea Pro · {{.Slogan}}</div>
+</div></body></html>`))
 
-	const pageStyle = `*{box-sizing:border-box;margin:0;padding:0}
+const oauthPageStyle = `*{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#000}
 .card{text-align:center;padding:48px 56px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:24px;backdrop-filter:blur(20px);max-width:420px;width:100%}
 .brand{margin-bottom:32px}
@@ -33,47 +42,60 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',sa
 .divider{height:1px;background:rgba(255,255,255,.06);margin:28px 0 20px}
 .footer{font-size:11px;color:rgba(255,255,255,.2)}`
 
-	const logoURL = "https://www.gridea.pro/gridea-pro.png"
-	const faviconLink = `<link rel="icon" href="https://www.gridea.pro/favicon.ico">`
+type oauthResultData struct {
+	Success   bool
+	Platform  string
+	Title     string
+	ErrMsg    string
+	Username  string
+	AvatarURL string
+	Connected string
+	Hint      string
+	Slogan    string
+}
 
-	checkSVG := `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`
-	crossSVG := `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`
-
-	brandHTML := `<div class="brand"><img src="` + logoURL + `" alt="Gridea Pro" onerror="this.style.display='none'" /><div class="brand-name">Gridea Pro</div></div>`
-	footerHTML := `<div class="divider"></div><div class="footer">Gridea Pro · ` + t.slogan + `</div>`
-
-	if success {
-		name := username
-		if name == "" {
-			name = t.defaultUser
-		}
-		userHTML := ""
-		if avatarURL != "" {
-			userHTML = `<div class="user-row"><img src="` + avatarURL + `" alt="" /><span>` + name + ` ` + t.connected + `</span></div>`
-		} else {
-			userHTML = `<div class="user-row"><span>` + name + ` ` + t.connected + `</span></div>`
-		}
-		return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Gridea Pro - ` + platformName + ` ` + t.authSuccess + `</title>` + faviconLink + `
-<style>` + pageStyle + `</style></head>
-<body><div class="card">
-` + brandHTML + `
-<div class="status-icon ok">` + checkSVG + `</div>
-<div class="title">` + platformName + ` ` + t.authSuccess + `</div>
-` + userHTML + `
-<div class="hint">` + t.hint + `</div>
-` + footerHTML + `
-</div></body></html>`
+// oauthResultHTML 生成 OAuth 回调结果页面 HTML
+// lang: 客户端语言，zh/zh-CN/zh-cn 显示中文，其他显示英文
+func oauthResultHTML(success bool, providerID, lang, errMsg, username, avatarURL string) string {
+	platformName := platformDisplayNames[providerID]
+	if platformName == "" {
+		platformName = providerID
 	}
 
-	return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Gridea Pro - ` + platformName + ` ` + t.authFailed + `</title>` + faviconLink + `
-<style>` + pageStyle + `</style></head>
-<body><div class="card">
-` + brandHTML + `
-<div class="status-icon fail">` + crossSVG + `</div>
-<div class="title fail">` + platformName + ` ` + t.authFailed + `</div>
-<div class="err">` + errMsg + `</div>
-` + footerHTML + `
-</div></body></html>`
+	t := oauthTextsEN
+	if isZhLang(lang) {
+		t = oauthTextsZH
+	}
+
+	data := oauthResultData{
+		Success:   success,
+		Platform:  platformName,
+		Title:     t.authFailed,
+		ErrMsg:    errMsg,
+		Username:  username,
+		AvatarURL: avatarURL,
+		Connected: t.connected,
+		Hint:      t.hint,
+		Slogan:    t.slogan,
+	}
+	if success {
+		data.Title = t.authSuccess
+		if data.Username == "" {
+			data.Username = t.defaultUser
+		}
+	}
+
+	var b strings.Builder
+	if err := oauthResultTmpl.Execute(&b, data); err != nil {
+		return "OAuth result render failed"
+	}
+	return b.String()
+}
+
+// writeOAuthResult 输出回调结果页（统一设置 Content-Type）。
+func writeOAuthResult(w http.ResponseWriter, success bool, providerID, lang, errMsg, username, avatarURL string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write([]byte(oauthResultHTML(success, providerID, lang, errMsg, username, avatarURL)))
 }
 
 // ─── i18n ────────────────────────────────────────────────────────────────

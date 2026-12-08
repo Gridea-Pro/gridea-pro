@@ -288,8 +288,8 @@ func (s *SettingService) RemoteDetect(ctx context.Context, setting domain.Settin
 			}
 
 			sshConfig := &ssh.ClientConfig{
-				User:            setting.Username(),
-				Auth:            authMethods,
+				User: setting.Username(),
+				Auth: authMethods,
 				// 与发布同一套 TOFU 校验 + 同一份 known_hosts：测试连接同样会把凭证交给对端，
 				// 不核对主机身份就等于把密码送给任何冒充者。
 				HostKeyCallback: deploy.TrustOnFirstUseHostKeyCallback(s.knownHostsPath, nil),
