@@ -132,6 +132,10 @@ const SAMPLES: Array<{ name: string; md: string; expect?: string }> = [
   { name: 'hr', md: 'a\n\n---\n\nb' },
   { name: 'table', md: '| a | b |\n| --- | --- |\n| 1 | 2 |' },
   { name: 'table-pipe', md: '| a | `x \\| y` | b |\n| --- | --- | --- |\n| 1 | 2 | 3 |' },
+  // 单元格里的反斜杠与竖线组合：竖线转义只处理 |，转义反斜杠（\\）必须原样保留且幂等
+  { name: 'table-backslash', md: '| path | note |\n| --- | --- |\n| C:\\\\dir\\\\ | a \\\\ b |' },
+  { name: 'table-backslash-pipe', md: '| a | b |\n| --- | --- |\n| x \\\\\\| y | z |' },
+  { name: 'table-code-backslash', md: '| a | b |\n| --- | --- |\n| `C:\\dir\\` | `\\|` |' },
   { name: 'soft-break', md: 'line one\nline two' },
   { name: 'raw-html', md: '<div class="x">raw block</div>' },
   // 颜色/字号/带色高亮：内联 HTML 往返（textStyle/highlight 序列化层）
