@@ -3,11 +3,13 @@ package service
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
+	"path"
+	"strings"
 	"sync"
 	"time"
 
@@ -109,40 +111,7 @@ func (s *PreviewService) StartPreviewServer(ctx context.Context) (string, error)
 	// 3. 配置服务器
 	mux := http.NewServeMux()
 
-	// Create a custom handler that falls back to 404.html
-	fileServer := http.FileServer(http.Dir(s.buildDir))
-	customHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		path := filepath.Join(s.buildDir, filepath.Clean(r.URL.Path))
-
-		// Determine if the file or directory exists
-		info, err := os.Stat(path)
-		if os.IsNotExist(err) || (info != nil && info.IsDir() && r.URL.Path != "/") {
-			// If it's a directory other than root, let's see if index.html exists inside it
-			// http.FileServer auto-redirects or serves index.html if present.
-			// However, if we just want a simple fallback for completely missing routes:
-			if info != nil && info.IsDir() {
-				indexPath := filepath.Join(path, "index.html")
-				if _, err := os.Stat(indexPath); err == nil {
-					fileServer.ServeHTTP(w, r)
-					return
-				}
-			}
-
-			// If file doesn't exist, serve 404.html
-			notFoundPath := filepath.Join(s.buildDir, "404.html")
-			if content, err := os.ReadFile(notFoundPath); err == nil {
-				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				w.WriteHeader(http.StatusNotFound)
-				_, _ = w.Write(content)
-				return
-			}
-
-			// If even 404.html doesn't exist, just let the original fileServer handle (and fail)
-		}
-
-		// Serve standard files
-		fileServer.ServeHTTP(w, r)
-	})
+	customHandler := newPreviewFileHandler(s.buildDir)
 
 	// 预览专属 kill-switch：拦截 /sw.js 返回一个"自杀"SW。
 	//
@@ -289,4 +258,45 @@ func servePreviewKillSwitchSW(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 	w.Header().Set("Service-Worker-Allowed", "/")
 	_, _ = w.Write([]byte(previewKillSwitchSW))
+}
+
+// newPreviewFileHandler 提供预览目录下的静态文件，缺失路径回落到 404.html。
+//
+// 每个请求经 os.Root 打开预览目录：路径与符号链接都无法越出该目录；且不长期持有目录句柄，
+// 渲染期间目录内容被替换也总能读到最新文件。
+func newPreviewFileHandler(buildDir string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		root, err := os.OpenRoot(buildDir)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer func() { _ = root.Close() }()
+		fsys := root.FS()
+
+		name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+		if name == "" {
+			name = "."
+		}
+
+		// 存在的文件、根目录、带 index.html 的目录交给标准文件服务（含目录 → index.html 的重定向）；
+		// 其余（不存在、越界、无 index 的子目录）回落 404.html。
+		info, statErr := fs.Stat(fsys, name)
+		servable := statErr == nil && (!info.IsDir() || name == ".")
+		if statErr == nil && info.IsDir() && name != "." {
+			if _, err := fs.Stat(fsys, path.Join(name, "index.html")); err == nil {
+				servable = true
+			}
+		}
+		if !servable {
+			if content, err := fs.ReadFile(fsys, "404.html"); err == nil {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write(content)
+				return
+			}
+		}
+
+		http.FileServerFS(fsys).ServeHTTP(w, r)
+	})
 }
