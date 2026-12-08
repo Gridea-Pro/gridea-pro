@@ -3,12 +3,14 @@ package boot
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"gridea-pro/backend/internal/app"
 	"gridea-pro/backend/internal/config"
 	"gridea-pro/backend/internal/facade"
 	"gridea-pro/backend/internal/localfileauth"
 	versionpkg "gridea-pro/backend/internal/version"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -37,91 +39,118 @@ var (
 	menuAppDir       string
 )
 
-// NewFileServerMiddleware creates a secure middleware for serving local files.
-// It explicitly denies access to any file outside the rootPath to prevent directory traversal attacks.
+// NewFileServerMiddleware 为 webview 提供两类本地文件：
+//   - /post-images/<name>：文章图片，限定在 <站点>/post-images 目录内；
+//   - /local-file?path=<绝对路径>：配置里的头像/特色图/主题资源等图片，只放行站点目录内的文件，
+//     或用户经文件对话框主动选择并授权过的站点外文件（localfileauth）。
+//
+// 站点内文件一律经 os.Root 读取：由系统保证 ../ 与指向目录外的符号链接都出不去（与构建时跳过
+// 主题符号链接的约定一致）。威胁模型是 webview 内的 XSS 借这两个入口外传本机文件。
 func NewFileServerMiddleware(rootPath string) func(http.Handler) http.Handler {
+	cleanRoot := filepath.Clean(rootPath)
+	postImagesDir := filepath.Join(cleanRoot, "post-images")
+
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// 处理 /post-images/ 请求：从 appDir 提供文章内容图片
-			if strings.HasPrefix(r.URL.Path, "/post-images/") {
-				filePath := filepath.Join(rootPath, r.URL.Path)
-				absPath, err := filepath.Abs(filePath)
-				cleanRoot := filepath.Clean(rootPath)
-				// 前缀比较必须带路径分隔符边界，否则同级目录（如 "<root>-backup"）能被
-				// ../ 穿透读取——例如另一个站点含 AI Key 的 config.json。
-				if err != nil || (absPath != cleanRoot && !strings.HasPrefix(absPath, cleanRoot+string(os.PathSeparator))) {
-					http.Error(w, "Invalid path", http.StatusBadRequest)
-					return
-				}
-				http.ServeFile(w, r, absPath)
+			if name, ok := strings.CutPrefix(r.URL.Path, "/post-images/"); ok {
+				setLocalFileSecurityHeaders(w)
+				serveFromRoot(w, r, postImagesDir, filepath.FromSlash(name))
 				return
 			}
 
-			// Only handle /local-file requests
 			if r.URL.Path != "/local-file" {
 				next.ServeHTTP(w, r)
 				return
 			}
 
-			// Get the requested file path
 			requestedPath := r.URL.Query().Get("path")
 			if requestedPath == "" {
 				http.Error(w, "Missing path parameter", http.StatusBadRequest)
 				return
 			}
-
-			// Security Check: Prevent Path Traversal
-			// 1. Resolve absolute path of the requested file
 			absRequestedPath, err := filepath.Abs(requestedPath)
 			if err != nil {
 				http.Error(w, "Invalid file path", http.StatusBadRequest)
 				return
 			}
 
-			// 安全 1：只允许常见图片扩展名，堵住"webview XSS → fetch('/local-file?path=/任意文件') 外传"。
-			switch strings.ToLower(filepath.Ext(absRequestedPath)) {
-			case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".ico", ".avif", ".tiff", ".tif":
-			default:
+			// 只允许常见图片扩展名：即使路径校验有疏漏，也读不到配置、密钥等非图片文件。
+			if !isServableImageExt(absRequestedPath) {
 				http.Error(w, "Forbidden file type", http.StatusForbidden)
 				return
 			}
+			setLocalFileSecurityHeaders(w)
 
-			// 安全 2：仅放行「站点目录内」或「用户经文件对话框主动选择并授权」的路径。
-			// 单靠扩展名白名单仍允许读取站点外任意图片（隐私图片外传）；这里再收一道：
-			//  - 站点内路径（配置里的头像/特色图/主题资源，均在 appDir 下）：直接放行；
-			//  - 站点外绝对路径：必须由 OpenImageDialog 等主动选择入口授权过（localfileauth）。
-			cleanRoot := filepath.Clean(rootPath)
-			inSite := absRequestedPath == cleanRoot || strings.HasPrefix(absRequestedPath, cleanRoot+string(os.PathSeparator))
-			if !inSite && !localfileauth.IsAuthorized(absRequestedPath) {
-				http.Error(w, "Forbidden path", http.StatusForbidden)
+			if rel, err := filepath.Rel(cleanRoot, absRequestedPath); err == nil && filepath.IsLocal(rel) {
+				serveFromRoot(w, r, cleanRoot, rel)
 				return
 			}
 
-			// 3. Ensure the file exists and is not a directory
-			fileInfo, err := os.Stat(absRequestedPath)
+			// 站点外：只有经 OpenImageDialog 等主动选择入口授权过的文件可读。
+			f, err := localfileauth.Open(absRequestedPath)
 			if err != nil {
-				if os.IsNotExist(err) {
+				if errors.Is(err, fs.ErrNotExist) {
 					http.Error(w, "File not found", http.StatusNotFound)
 				} else {
-					http.Error(w, "Error accessing file", http.StatusInternalServerError)
+					http.Error(w, "Forbidden path", http.StatusForbidden)
 				}
 				return
 			}
-
-			if fileInfo.IsDir() {
-				http.Error(w, "Cannot serve directories", http.StatusForbidden)
-				return
-			}
-
-			// 安全 3：SVG 可内嵌脚本，若被直接导航/加载为文档会在应用同源执行。加 CSP 禁掉脚本与插件，
-			// 既不影响 <img> 内联预览，也堵死"同源 SVG 脚本"这条 XSS 路径。
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox")
-			w.Header().Set("X-Content-Type-Options", "nosniff")
-
-			// Serve the validated file
-			http.ServeFile(w, r, absRequestedPath)
+			defer func() { _ = f.Close() }()
+			serveOpenedFile(w, r, f)
 		})
 	}
+}
+
+// setLocalFileSecurityHeaders：SVG 可内嵌脚本，若被直接导航/加载为文档会在应用同源执行。
+// CSP 禁掉脚本与插件，不影响 <img> 内联预览。
+func setLocalFileSecurityHeaders(w http.ResponseWriter) {
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+}
+
+func isServableImageExt(p string) bool {
+	switch strings.ToLower(filepath.Ext(p)) {
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".ico", ".avif", ".tiff", ".tif":
+		return true
+	}
+	return false
+}
+
+// serveFromRoot 在 dir 内打开相对路径 name 并返回。越界（../、绝对路径、指向外部的符号链接）
+// 由 os.Root 拒绝，返回 403；不存在返回 404。
+func serveFromRoot(w http.ResponseWriter, r *http.Request, dir, name string) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		http.Error(w, "File not found", http.StatusNotFound)
+		return
+	}
+	defer func() { _ = root.Close() }()
+
+	f, err := root.Open(name)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			http.Error(w, "File not found", http.StatusNotFound)
+		} else {
+			http.Error(w, "Forbidden path", http.StatusForbidden)
+		}
+		return
+	}
+	defer func() { _ = f.Close() }()
+	serveOpenedFile(w, r, f)
+}
+
+func serveOpenedFile(w http.ResponseWriter, r *http.Request, f *os.File) {
+	info, err := f.Stat()
+	if err != nil {
+		http.Error(w, "Error accessing file", http.StatusInternalServerError)
+		return
+	}
+	if info.IsDir() {
+		http.Error(w, "Cannot serve directories", http.StatusForbidden)
+		return
+	}
+	http.ServeContent(w, r, info.Name(), info.ModTime(), f)
 }
 
 // openInOS 使用系统默认程序打开文件或文件夹（跨平台）
