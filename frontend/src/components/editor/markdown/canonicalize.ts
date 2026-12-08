@@ -101,7 +101,9 @@ function splitRow(row: string): string[] {
   let i = 0
   while (i < s.length) {
     const ch = s[i]
-    if (ch === '\\' && i + 1 < s.length) {
+    // 反斜杠转义：代码 span 内只有 \| 成对（GFM 先切单元格再解析行内），其余反斜杠是字面量——
+    // 否则 `C:\dir\` 结尾的 \` 会被当成转义吞掉闭合反引号，整行单元格被并成一格。
+    if (ch === '\\' && i + 1 < s.length && (!fence || s[i + 1] === '|')) {
       cur += ch + s[i + 1]
       i += 2
       continue
