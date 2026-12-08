@@ -155,7 +155,8 @@ func NewAppServices(appDir string, assets embed.FS) *AppServices {
 	deployService.SetRenderer(rendererService)
 	deployService.SetOAuthService(oauthService)
 	// SFTP HostKey TOFU 校验文件位置：app 级目录跨站点共享（#37）
-	deployService.SetKnownHostsPath(filepath.Join(cm.AppConfigDir(), "known_hosts"))
+	deployService.SetKnownHostsPath(cm.KnownHostsPath())
+	settingService.SetKnownHostsPath(cm.KnownHostsPath())
 	aiService := service.NewAIService(aiSettingRepo, settingRepo, aiUsageRepo)
 
 	// 2.5 Image Hosting Service (S.EE)

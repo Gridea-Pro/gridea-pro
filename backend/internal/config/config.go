@@ -195,6 +195,13 @@ func (m *ConfigManager) AppConfigDir() string {
 	return m.configDir
 }
 
+// KnownHostsPath 返回 SFTP 服务器指纹记录（OpenSSH known_hosts 格式）的唯一路径。
+// 桌面端发布、设置页测试连接、MCP 发布必须共用这一份，否则同一台服务器会在各入口各自
+// 「首次信任」，指纹校验形同虚设。
+func (m *ConfigManager) KnownHostsPath() string {
+	return filepath.Join(m.configDir, "known_hosts")
+}
+
 // GetPlatformMeta 获取指定平台的连接元信息
 func (m *ConfigManager) GetPlatformMeta(providerID string) PlatformMeta {
 	cfg, err := m.LoadConfig()

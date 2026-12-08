@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"gridea-pro/backend/internal/config"
 	"gridea-pro/backend/internal/deploy"
 	"gridea-pro/backend/internal/engine"
 	"gridea-pro/backend/internal/service"
@@ -85,7 +86,9 @@ func deploySiteHandler(settingService *service.SettingService, renderer *engine.
 			if setting.TransferProtocol() == "ftp" {
 				provider = deploy.NewFtpProvider()
 			} else {
-				provider = deploy.NewSftpProvider()
+				// 与桌面端共用指纹记录；否则 MCP 进程每次重启都重新「首次信任」，校验形同虚设。
+				cm, _ := config.NewConfigManager()
+				provider = deploy.NewSftpProviderWithKnownHosts(cm.KnownHostsPath())
 			}
 		default:
 			provider = deploy.NewGitProvider()
