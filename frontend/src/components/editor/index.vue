@@ -258,7 +258,12 @@ function insertImageByPath(path: string) {
   }
   const e = editor.value
   if (!e) return
-  e.chain().focus().setImage({ src: path }).run()
+  // 图片是行内节点；经工具栏/粘贴/上传插入的图片默认独占一行：
+  // 空段落里直接放入，否则作为新段落插入（光标在段中则从此处断开）。
+  const image = { type: 'image', attrs: { src: path } }
+  const { $from } = e.state.selection
+  const inEmptyParagraph = $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0
+  e.chain().focus().insertContent(inEmptyParagraph ? image : { type: 'paragraph', content: [image] }).run()
 }
 
 async function insertImageBytes(file: File) {

@@ -47,6 +47,23 @@ const manager = new (MarkdownManager as unknown as {
   marked: createEditorMarked(),
 })
 
+// 结构合规：解析结果（含生产 setMarkdown 的 details/对齐折叠）必须满足编辑器 schema。
+// 不合规的文档能显示、能序列化，但该段任何编辑（打字、删字、插图）都会抛
+// "Invalid content for node ..." 并让整页崩溃——往返比对发现不了，必须单独校验。
+const { getSchema } = await import('@tiptap/core')
+const schema = getSchema(buildExtensions({ content: '', placeholder: '', upload: async () => '' }) as never)
+function schemaError(md: string): string | null {
+  const doc = manager.parse(md) as { content?: never[] }
+  const d = foldDetailsContent(doc.content || [])
+  const a = foldAlignContent(d.content)
+  try {
+    schema.nodeFromJSON({ type: 'doc', content: a.content }).check()
+    return null
+  } catch (e) {
+    return (e as Error).message
+  }
+}
+
 // 与生产 getMarkdown 同一条规范化管线
 function roundtrip(md: string): string {
   const json = manager.parse(md)
@@ -125,6 +142,28 @@ const SAMPLES: Array<{ name: string; md: string; expect?: string }> = [
   { name: 'mermaid', md: '```mermaid\ngraph TD\n  A --> B\n```' },
   { name: 'link', md: 'see [Gridea](https://gridea.pro)' },
   { name: 'image', md: '![alt](/post-images/x.png)' },
+  // 与文字/其他图片同行的图片（Markdown 图片是行内元素）：必须可编辑、原样往返
+  { name: 'image-inline-text', md: '文字 ![图标](https://e.com/x.png) 文字' },
+  { name: 'image-side-by-side', md: '![a](/post-images/a.png) ![b](/post-images/b.png)' },
+  { name: 'image-caption-next-line', md: '![照片](/post-images/x.png)\n图：说明文字' },
+  { name: 'image-linked', md: '[![徽章](https://e.com/badge.svg)](https://e.com)' },
+  { name: 'image-in-heading', md: '## 标题 ![图标](https://e.com/x.png)' },
+  { name: 'image-in-list', md: '- 项目 ![图标](https://e.com/x.png)' },
+  { name: 'image-in-quote', md: '> 引用 ![图标](https://e.com/x.png) 文字' },
+  { name: 'image-in-table', md: '| a | b |\n| --- | --- |\n| ![图](/post-images/x.png) | 2 |' },
+  { name: 'image-width-inline-text', md: '文字 <img src="/post-images/x.png" alt="" width="64"> 文字' },
+  // 同一链接里的文字 + 图片：序列化器只为文本输出链接标记，图片由自身包裹，故拆成两个同址链接（无损、稳定）
+  { name: 'image-linked-with-text', md: '[看图 ![图](/post-images/x.png)](https://e.com)', expect: '[看图](https://e.com) [![图](/post-images/x.png)](https://e.com)' },
+  { name: 'image-linked-title', md: '[![图](/post-images/x.png "说明")](https://e.com "链接标题")' },
+  // 危险协议的图片链接：链接丢弃，图片保留
+  // 行内代码与其他格式叠加：必须结构合规，且代码保持在最内层
+  { name: 'code-in-bold', md: '加粗 **前 `代码` 后** 文字' },
+  { name: 'code-bold-only', md: '**`main.less`**' },
+  { name: 'code-in-italic', md: '*`斜体代码`*' },
+  { name: 'code-in-strike', md: '~~`删除代码`~~' },
+  { name: 'code-in-highlight', md: '==`高亮代码`==' },
+  { name: 'code-in-link', md: '[`代码链接`](https://e.com)' },
+  { name: 'image-linked-unsafe', md: '[![图](/post-images/x.png)](javascript:alert(1))', expect: '![图](/post-images/x.png)' },
   // 带宽度图片：序列化为 <img>（goldmark unsafe 可发布），无宽度保持 ![]()
   { name: 'image-width', md: '<img src="/post-images/x.png" alt="截图" width="640">' },
   // 居中图片：对齐包裹（manager 直通路径走 raw-html 三段式）
@@ -200,6 +239,8 @@ if (usePosts) {
 
 /** 词/URL 级 token（须含字母或数字），用于检测真实内容丢失（对重排/重格式化不敏感） */
 function words(s: string): string[] {
+  // 先去掉 Markdown 反斜杠转义（list\_posts ≡ list_posts，渲染结果相同），否则会把补转义误报为丢字
+  s = s.replace(/\\([\\`*_{}[\]()#+\-.!|~<>])/g, '$1')
   return (s.match(/[\p{L}\p{N}_./:@#$<>&-]{1,}/gu) || []).filter((w) => /[\p{L}\p{N}]/u.test(w))
 }
 const ENTITY_RE = /&(amp|lt|gt|quot|apos|#0?39);/g
@@ -251,6 +292,11 @@ for (const c of cases) {
     out3 = roundtrip(out2)
   } catch (e) {
     fails.push({ name: c.name, kind: 'THREW', detail: `  ${(e as Error).message}` })
+    continue
+  }
+  const invalid = schemaError(c.md)
+  if (invalid) {
+    fails.push({ name: c.name, kind: 'INVALID-SCHEMA', detail: `  ${invalid.slice(0, 160)}` })
     continue
   }
   const isSample = !c.name.startsWith('post:')
@@ -485,7 +531,7 @@ try {
 }
 
 // 硬门槛：无 THREW/UNSTABLE/CONTENT-LOSS/ENTITY-ENCODED/DIALECT/DETAILS。1-pass/exact 仅信息性。
-const GATING = new Set(['THREW', 'UNSTABLE', 'CONTENT-LOSS', 'ENTITY-ENCODED', 'DIALECT', 'DETAILS'])
+const GATING = new Set(['INVALID-SCHEMA', 'THREW', 'UNSTABLE', 'CONTENT-LOSS', 'ENTITY-ENCODED', 'DIALECT', 'DETAILS'])
 const blocking = fails.filter((f) => GATING.has(f.kind))
 console.log(
   `\n==== stable ${stable}/${cases.length} | lossless ${lossless}/${cases.length} | 1-pass-idempotent ${idem1}/${cases.length} | exact ${exactPass}/${cases.length} ====`,
