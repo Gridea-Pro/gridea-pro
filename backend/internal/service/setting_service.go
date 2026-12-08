@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"gridea-pro/backend/internal/deploy"
 	"gridea-pro/backend/internal/domain"
 
 	gogit "github.com/go-git/go-git/v5"
@@ -26,6 +27,8 @@ type SettingService struct {
 	repo   domain.SettingRepository
 	appDir string
 	mu     sync.RWMutex
+	// knownHostsPath 与发布共用的 SFTP 指纹记录；为空时测试连接退化为进程内 TOFU。
+	knownHostsPath string
 }
 
 func NewSettingService(appDir string, repo domain.SettingRepository) *SettingService {
@@ -33,6 +36,11 @@ func NewSettingService(appDir string, repo domain.SettingRepository) *SettingSer
 		appDir: appDir,
 		repo:   repo,
 	}
+}
+
+// SetKnownHostsPath 注入 SFTP 指纹记录路径，必须与发布使用同一路径（config.KnownHostsPath）。
+func (s *SettingService) SetKnownHostsPath(path string) {
+	s.knownHostsPath = path
 }
 
 func (s *SettingService) SaveAvatar(ctx context.Context, sourcePath string) error {
@@ -282,7 +290,9 @@ func (s *SettingService) RemoteDetect(ctx context.Context, setting domain.Settin
 			sshConfig := &ssh.ClientConfig{
 				User:            setting.Username(),
 				Auth:            authMethods,
-				HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+				// 与发布同一套 TOFU 校验 + 同一份 known_hosts：测试连接同样会把凭证交给对端，
+				// 不核对主机身份就等于把密码送给任何冒充者。
+				HostKeyCallback: deploy.TrustOnFirstUseHostKeyCallback(s.knownHostsPath, nil),
 				Timeout:         10 * time.Second,
 			}
 
