@@ -1,14 +1,9 @@
 <template>
-  <NodeViewWrapper
-    as="div"
-    class="image-view"
-    :class="{ 'is-selected': selected }"
-    :style="{ textAlign: node.attrs.textAlign || undefined }"
-  >
-    <div class="image-box" :style="boxStyle">
+  <NodeViewWrapper as="span" class="image-view" :class="{ 'is-selected': selected }">
+    <span class="image-box" :style="boxStyle">
       <img :src="node.attrs.src" :alt="node.attrs.alt || ''" :title="node.attrs.title || ''" draggable="false" />
       <!-- 透明罩层：拦截 WebKit Live Text（点击图片时 OCR 选中图中文字），点击即选中节点，双击预览 -->
-      <div class="image-shield" @mousedown.prevent="selectSelf" @dblclick.prevent="previewSelf" />
+      <span class="image-shield" @mousedown.prevent="selectSelf" @dblclick.prevent="previewSelf" />
       <!-- 选中时四角拖拽手柄 -->
       <template v-if="selected && editor?.isEditable">
         <span
@@ -19,7 +14,7 @@
           @mousedown.prevent.stop="startResize($event, h)"
         />
       </template>
-    </div>
+    </span>
   </NodeViewWrapper>
 </template>
 
@@ -88,9 +83,12 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 行内节点：可与文字同行；独占一行时由所在段落提供上下间距与对齐 */
 .image-view {
-  margin: 0.6em 0;
+  display: inline-block;
+  max-width: 100%;
   line-height: 0;
+  vertical-align: bottom;
 }
 .image-box {
   position: relative;

@@ -45,6 +45,7 @@
     "@tiptap/core": "^3.35.1",
     "@tiptap/extension-bubble-menu": "^3.35.1",
     "@tiptap/extension-character-count": "^3.35.1",
+    "@tiptap/extension-code": "^3.35.1",
     "@tiptap/extension-code-block-lowlight": "^3.35.1",
     "@tiptap/extension-color": "^3.35.1",
     "@tiptap/extension-details": "^3.35.1",

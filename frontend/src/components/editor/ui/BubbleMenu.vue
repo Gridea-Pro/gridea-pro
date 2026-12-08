@@ -230,10 +230,14 @@ const imageWidth = computed(() => {
 const activeCls = 'ed-active'
 const imageAlign = computed(() => {
   void tick.value
-  return (props.editor?.getAttributes('image').textAlign as string | null) || null
+  // 图片是行内节点，对齐作用于所在段落（与段落对齐同一属性、同一序列化）
+  return (props.editor?.getAttributes('paragraph').textAlign as string | null) || null
 })
 function setImageAlign(align: string | null) {
-  props.editor?.chain().focus().updateAttributes('image', { textAlign: align }).run()
+  const chain = props.editor?.chain().focus()
+  if (!chain) return
+  if (align) chain.setTextAlign(align).run()
+  else chain.unsetTextAlign().run()
 }
 function resetImageSize() {
   props.editor?.chain().focus().updateAttributes('image', { width: null }).run()

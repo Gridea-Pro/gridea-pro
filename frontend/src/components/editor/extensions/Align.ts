@@ -18,6 +18,16 @@ export function wrapAlign(md: string, align: string | null | undefined): string 
 }
 
 export const AlignedParagraph = Paragraph.extend({
+  // 官方实现把「只含一张图片」的段落提升为顶层图片节点（为块级图片设计）；
+  // 本编辑器的图片是行内节点，提升后会直接挂在 doc 下违反 schema，故包回段落。
+  parseMarkdown(this: { parent?: any }, token: any, helpers: any) {
+    const result = this.parent?.(token, helpers)
+    const nodes = Array.isArray(result) ? result : result ? [result] : []
+    if (nodes.length && nodes.every((n: any) => n?.type === 'image')) {
+      return helpers.createNode('paragraph', undefined, nodes)
+    }
+    return result
+  },
   renderMarkdown(node: any, helpers: any) {
     // 必须显式传 content 数组：空段落（如插入图片时自动产生）没有 content，
     // 直接传 node 会被 manager 重新丢回渲染管线 → 无限递归栈溢出
