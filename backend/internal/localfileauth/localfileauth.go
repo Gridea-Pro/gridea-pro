@@ -9,6 +9,7 @@
 package localfileauth
 
 import (
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -16,9 +17,14 @@ import (
 
 const ttl = 30 * time.Minute
 
+type grant struct {
+	path string // 登记时的规范化路径；Open 只打开它，不使用请求方传来的字符串
+	exp  time.Time
+}
+
 var (
 	mu      sync.Mutex
-	allowed = map[string]time.Time{} // cleanPath -> 过期时刻
+	allowed = map[string]grant{} // cleanPath -> 授权
 )
 
 // Authorize 登记一个用户主动选择的绝对路径，使其在 TTL 内可经 /local-file 读取。
@@ -30,10 +36,10 @@ func Authorize(path string) {
 	mu.Lock()
 	defer mu.Unlock()
 	now := time.Now()
-	allowed[clean] = now.Add(ttl)
+	allowed[clean] = grant{path: clean, exp: now.Add(ttl)}
 	// 顺手清理过期项，避免长期运行内存无界增长。
-	for p, exp := range allowed {
-		if exp.Before(now) {
+	for p, g := range allowed {
+		if g.exp.Before(now) {
 			delete(allowed, p)
 		}
 	}
@@ -41,16 +47,30 @@ func Authorize(path string) {
 
 // IsAuthorized 判断某绝对路径是否在有效授权期内。
 func IsAuthorized(path string) bool {
+	_, ok := lookup(path)
+	return ok
+}
+
+// Open 打开一个已授权的路径。打开的是登记时保存的路径，未授权或已过期返回 os.ErrPermission。
+func Open(path string) (*os.File, error) {
+	p, ok := lookup(path)
+	if !ok {
+		return nil, os.ErrPermission
+	}
+	return os.Open(p)
+}
+
+func lookup(path string) (string, bool) {
 	clean := filepath.Clean(path)
 	mu.Lock()
 	defer mu.Unlock()
-	exp, ok := allowed[clean]
+	g, ok := allowed[clean]
 	if !ok {
-		return false
+		return "", false
 	}
-	if exp.Before(time.Now()) {
+	if g.exp.Before(time.Now()) {
 		delete(allowed, clean)
-		return false
+		return "", false
 	}
-	return true
+	return g.path, true
 }
