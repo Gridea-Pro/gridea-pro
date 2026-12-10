@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <%- include('./_blocks/head', { siteTitle: `闪念 | ${themeConfig.siteName}` }) %>
+    <meta name="description" content="<%= themeConfig.siteDescription %>">
+    <%# 本页样式写在页面内：老站点升级时只会补上新增的模板文件，不会覆盖已有的 main.css %>
+    <style>
+      .memos-page .page-title { padding-bottom: 16px; }
+      .memos-page .page-count { padding-bottom: 32px; font-size: 14px; color: #adb5bd; }
+      .memo-item { padding: 24px; margin-bottom: 24px; background: #fff; border: 1px solid #f1f3f5; border-radius: 3px; transition: all 0.3s; }
+      .memo-item:hover { border-color: #dee2e6; box-shadow: 0 2px 5px rgba(0, 0, 25, 0.06); }
+      .memo-item[hidden] { display: none; }
+      .memo-item .memo-time { display: block; margin-bottom: 16px; font-size: 14px; color: #adb5bd; }
+      .memo-item .post-content { line-height: 1.75; }
+      .memo-item .post-content > :first-child { margin-top: 0; }
+      .memo-item .post-content > :last-child { margin-bottom: 0; }
+      .memo-item .post-content img { max-width: 100%; }
+      .memo-tags { margin-top: 16px; }
+      .memo-tag { display: inline-block; margin: 0 8px 0 0; padding: 4px 12px; font-size: 12px; border-radius: 16px; background: #e9ecef; color: #868e96; }
+      .memo-more { display: block; margin: 8px auto 0; padding: 8px 16px; background: #fff; border: 1px solid #f1f3f5; border-radius: 2px; font: inherit; color: inherit; cursor: pointer; transition: all 0.3s; }
+      .memo-more:hover { transform: translateY(-3px); border-color: #dee2e6; }
+      .memo-more[hidden] { display: none; }
+      .page-empty { color: #adb5bd; }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="main">
+
+      <%- include('./_blocks/sidebar') %>
+
+      <div class="main-container">
+        <div class="content-container" data-aos="fade-up">
+          <div class="post-detail memos-page">
+            <h2 class="tag-list-title page-title">闪念</h2>
+            <% const memoList = memos || [] %>
+            <% if (memoList.length > 0) { %>
+              <div class="page-count">共 <%= memoList.length %> 条</div>
+              <div class="memo-list" v-pre>
+                <% memoList.forEach(function(memo) { %>
+                  <section class="memo-item" data-memo>
+                    <time class="memo-time" datetime="<%= memo.createdAtISO %>"><%= memo.dateFormat %></time>
+                    <div class="post-content">
+                      <%- memo.content %>
+                    </div>
+                    <% if (memo.tags && memo.tags.length > 0) { %>
+                      <div class="memo-tags">
+                        <% memo.tags.forEach(function(tag) { %>
+                          <span class="memo-tag"># <%= tag %></span>
+                        <% }); %>
+                      </div>
+                    <% } %>
+                  </section>
+                <% }); %>
+              </div>
+              <button type="button" class="memo-more" id="memo-more" hidden>加载更多</button>
+            <% } else { %>
+              <div class="page-empty">还没有闪念</div>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <%- include('./_blocks/scripts') %>
+    <script>
+      // 先显示最近的 20 条，其余点「加载更多」逐批展开；没有脚本时全部可见
+      (function () {
+        var PAGE_SIZE = 20
+        var items = document.querySelectorAll('[data-memo]')
+        var btn = document.getElementById('memo-more')
+        if (!btn || items.length <= PAGE_SIZE) return
+        var shown = PAGE_SIZE
+        for (var i = PAGE_SIZE; i < items.length; i++) items[i].hidden = true
+        btn.hidden = false
+        btn.addEventListener('click', function () {
+          var end = Math.min(shown + PAGE_SIZE, items.length)
+          for (var j = shown; j < end; j++) items[j].hidden = false
+          shown = end
+          if (shown >= items.length) btn.hidden = true
+        })
+      })()
+    </script>
+  </body>
+</html>

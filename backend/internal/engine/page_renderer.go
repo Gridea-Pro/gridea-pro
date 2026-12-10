@@ -812,15 +812,19 @@ func (r *PageRenderer) RenderFriends(ctx context.Context, buildDir string, data 
 	default:
 	}
 
-	html, err := r.renderer.Render("links", data)
-	if err != nil {
-		r.logger.Error(fmt.Sprintf("友链页模板不存在或渲染失败: %v，跳过", err))
-		return nil
-	}
-
 	linkPath := data.ThemeConfig.LinkPath
 	if linkPath == "" {
 		linkPath = DefaultLinksPath
+	}
+	if !r.hasTemplate(data.ThemeConfig.ThemeName, "links") {
+		r.warnMissingPageTemplate(data, "友链", linkPath)
+		return nil
+	}
+
+	html, err := r.renderer.Render("links", data)
+	if err != nil {
+		r.addWarning("友链页渲染失败，已跳过：%v", err)
+		return nil
 	}
 	html = r.postProcess(html, "links", "/"+linkPath+"/", nil, linksPageDesc(data))
 
@@ -846,15 +850,19 @@ func (r *PageRenderer) RenderMemos(ctx context.Context, buildDir string, data *t
 	default:
 	}
 
-	html, err := r.renderer.Render("memos", data)
-	if err != nil {
-		r.logger.Error(fmt.Sprintf("闪念页模板不存在或渲染失败: %v，跳过", err))
-		return nil
-	}
-
 	memosPath := data.ThemeConfig.MemosPath
 	if memosPath == "" {
 		memosPath = DefaultMemosPath
+	}
+	if !r.hasTemplate(data.ThemeConfig.ThemeName, "memos") {
+		r.warnMissingPageTemplate(data, "闪念", memosPath)
+		return nil
+	}
+
+	html, err := r.renderer.Render("memos", data)
+	if err != nil {
+		r.addWarning("闪念页渲染失败，已跳过：%v", err)
+		return nil
 	}
 	html = r.postProcess(html, "memos", "/"+memosPath+"/", nil, memosPageDesc(data))
 

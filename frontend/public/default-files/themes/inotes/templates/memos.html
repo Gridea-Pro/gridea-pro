@@ -1,0 +1,80 @@
+<html>
+
+<head>
+    {{template "head" .}}
+    <meta name="description" content="{{or .Site.CustomConfig.metaDescription .ThemeConfig.SiteDescription}}" />
+    {{/* 本页样式写在页面内：老站点升级时只会补上新增的模板文件，不会覆盖已有的 main.css */}}
+    <style>
+      .memos-page .post-info { padding-bottom: 8px; }
+      .memo-list { padding-top: 16px; }
+      .memo-item { padding: 32px 0; border-top: 1px solid rgba(0, 0, 0, 0.06); }
+      .memo-item:first-child { border-top: 0; }
+      .memo-item[hidden] { display: none; }
+      .memo-item .memo-time { display: block; margin-bottom: 16px; font-size: 12px; color: #868e96; }
+      .memos-page .post .memo-item .post-content p:last-child { margin-bottom: 0; }
+      .memo-item .post-content img { max-width: 100%; }
+      .memo-tags { margin-top: 16px; font-size: 12px; }
+      .memo-tag { display: inline-block; margin-right: 8px; padding: 4px 8px; background: rgba(0, 0, 0, 0.04); border-radius: 2px; color: #495057; }
+      .memo-more { display: block; margin: 16px auto 0; padding: 6px 12px; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-weight: bold; color: inherit; cursor: pointer; transition: all 0.3s; }
+      .memo-more:hover { border-bottom-color: currentColor; }
+      .memo-more[hidden] { display: none; }
+      .page-empty { padding: 32px 0; text-align: center; color: #868e96; }
+    </style>
+</head>
+
+<body>
+    <div class="main">
+        <div class="main-content">
+            {{template "header" .}}
+
+            <div class="post-detail memos-page">
+                <article class="post">
+                    <h2 class="post-title">闪念</h2>
+                    {{if .Memos}}
+                    <div class="post-info"><span>共 {{len .Memos}} 条</span></div>
+                    <div class="memo-list">
+                        {{range .Memos}}
+                        <section class="memo-item" data-memo>
+                            <time class="memo-time" datetime="{{.CreatedAtISO}}">{{.DateFormat}}</time>
+                            <div class="post-content">
+                                {{.Content}}
+                            </div>
+                            {{if .Tags}}
+                            <div class="memo-tags">
+                                {{range .Tags}}<span class="memo-tag"># {{.}}</span>{{end}}
+                            </div>
+                            {{end}}
+                        </section>
+                        {{end}}
+                    </div>
+                    <button type="button" class="memo-more" id="memo-more" hidden>加载更多</button>
+                    {{else}}
+                    <div class="page-empty">还没有闪念</div>
+                    {{end}}
+                </article>
+            </div>
+
+            {{template "footer" .}}
+        </div>
+    </div>
+    <script>
+      // 先显示最近的 20 条，其余点「加载更多」逐批展开；没有脚本时全部可见
+      (function () {
+        var PAGE_SIZE = 20
+        var items = document.querySelectorAll('[data-memo]')
+        var btn = document.getElementById('memo-more')
+        if (!btn || items.length <= PAGE_SIZE) return
+        var shown = PAGE_SIZE
+        for (var i = PAGE_SIZE; i < items.length; i++) items[i].hidden = true
+        btn.hidden = false
+        btn.addEventListener('click', function () {
+          var end = Math.min(shown + PAGE_SIZE, items.length)
+          for (var j = shown; j < end; j++) items[j].hidden = false
+          shown = end
+          if (shown >= items.length) btn.hidden = true
+        })
+      })()
+    </script>
+</body>
+
+</html>
