@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 
@@ -727,6 +728,13 @@ func summarizeNames(names []string, max int) []string {
 	return append(out, fmt.Sprintf("等 %d 个", len(names)))
 }
 
+// sortPostsByDateDesc 按发布时间倒序原地排序并返回同一切片；同一时间保持原有相对顺序。
+// 调用方须传入自己持有的切片（getVisiblePosts 每次返回新切片）。
+func sortPostsByDateDesc(posts []template.PostView) []template.PostView {
+	sort.SliceStable(posts, func(i, j int) bool { return posts[i].Date.After(posts[j].Date) })
+	return posts
+}
+
 // buildArchivesByYear 将文章列表按年份分组
 func buildArchivesByYear(posts []template.PostView) []template.ArchiveYearView {
 	yearIndex := make(map[int]int)
@@ -747,7 +755,9 @@ func buildArchivesByYear(posts []template.PostView) []template.ArchiveYearView {
 func (r *PageRenderer) RenderArchives(ctx context.Context, buildDir string, data *template.TemplateData) error {
 	archivesPath := DefaultArchivesPath
 
-	listPosts := getVisiblePosts(data.Posts)
+	// 归档是时间线：置顶只影响首页和博客列表页，这里按发布时间重排。
+	// 必须在分页之前排——直接读 posts 的主题（EJS / Jinja2）和读年份分组的主题拿到的是同一份顺序。
+	listPosts := sortPostsByDateDesc(getVisiblePosts(data.Posts))
 
 	// 构建按年份分组的归档数据（供 Go 模板主题使用）
 	archivesData := *data
