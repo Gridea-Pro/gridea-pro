@@ -16,7 +16,7 @@
         <time class="memo-date">{{ memo.dateFormat }}</time>
       </div>
       <div class="memo-content">
-        {{ memo.content }}
+        {{ memo.content|safe }}
       </div>
     </article>
     {% endfor %}
