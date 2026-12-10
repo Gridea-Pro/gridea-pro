@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <%- include('./_blocks/head', { siteTitle: `友链 | ${themeConfig.siteName}` }) %>
+    <meta name="description" content="<%= themeConfig.siteDescription %>">
+    <%# 本页样式写在页面内：老站点升级时只会补上新增的模板文件，不会覆盖已有的 main.css %>
+    <style>
+      .links-page .page-title { padding-bottom: 16px; }
+      .links-page .page-count { padding-bottom: 32px; font-size: 14px; color: #adb5bd; }
+      .link-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px; }
+      .link-card { display: flex; align-items: center; padding: 20px; background: #fff; border: 1px solid #f1f3f5; border-radius: 3px; transition: all 0.3s; }
+      .link-card:hover { transform: translateY(-3px); border-color: #dee2e6; box-shadow: 0 2px 5px rgba(0, 0, 25, 0.06); }
+      .link-avatar { position: relative; flex-shrink: 0; width: 56px; height: 56px; margin-right: 16px; border-radius: 50%; overflow: hidden; border: 2px solid #f1f3f5; background: #e9ecef; }
+      .link-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      .link-initial { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 22px; color: #868e96; }
+      .link-avatar.is-fallback .link-initial { display: flex; }
+      .link-info { min-width: 0; }
+      .link-name { display: block; font-size: 18px; color: #495057; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .link-card:hover .link-name { color: #212529; }
+      .link-desc { margin-top: 8px; font-size: 14px; line-height: 1.5; color: #adb5bd; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+      .page-empty { color: #adb5bd; }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="main">
+
+      <%- include('./_blocks/sidebar') %>
+
+      <div class="main-container">
+        <div class="content-container links-page" data-aos="fade-up">
+          <h2 class="tag-list-title page-title">友链</h2>
+          <% const linkList = site.customConfig.links || [] %>
+          <% if (linkList.length > 0) { %>
+            <div class="page-count">共 <%= linkList.length %> 位朋友</div>
+            <div class="link-list" v-pre>
+              <% linkList.forEach(function(friend) { %>
+                <a class="link-card" href="<%= friend.siteLink %>" target="_blank" rel="noopener">
+                  <span class="link-avatar<%= friend.avatar ? '' : ' is-fallback' %>">
+                    <% if (friend.avatar) { %>
+                      <img src="<%= friend.avatar %>" alt="" loading="lazy" onerror="this.parentNode.classList.add('is-fallback');this.remove()">
+                    <% } %>
+                    <span class="link-initial"><%= Array.from(friend.siteName || '?')[0] %></span>
+                  </span>
+                  <span class="link-info">
+                    <span class="link-name"><%= friend.siteName %></span>
+                    <% if (friend.description) { %>
+                      <span class="link-desc"><%= friend.description %></span>
+                    <% } %>
+                  </span>
+                </a>
+              <% }); %>
+            </div>
+          <% } else { %>
+            <div class="page-empty">还没有友链</div>
+          <% } %>
+        </div>
+      </div>
+    </div>
+
+    <%- include('./_blocks/scripts') %>
+  </body>
+</html>

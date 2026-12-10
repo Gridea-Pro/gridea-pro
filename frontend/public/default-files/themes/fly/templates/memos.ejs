@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <%- include('./includes/head', { siteTitle: `闪念 | ${themeConfig.siteName}` }) %>
+    <%# 本页样式写在页面内：老站点升级时只会补上新增的模板文件，不会覆盖已有的 main.css %>
+    <style>
+      .memos-page { padding: 32px 0; }
+      .memos-page .page-title { font-size: 32px; margin: 24px 0 8px; color: var(--c-base-black); }
+      .memos-page .page-subtitle { padding-bottom: 32px; }
+      .memo-list { position: relative; padding-left: 24px; border-left: 2px solid var(--c-base-purplelight); }
+      .memo-item { position: relative; padding-bottom: 40px; }
+      .memo-item[hidden] { display: none; }
+      .memo-item:before {
+        content: ''; position: absolute; left: -31px; top: 4px;
+        width: 8px; height: 8px; border-radius: 50%;
+        background: #fff; border: 2px solid var(--c-base-purple);
+      }
+      .memo-item .post-info { margin-bottom: 12px; }
+      .memo-item .post-content p:last-child { margin-bottom: 0; }
+      .memo-item .post-content img { max-width: 100%; }
+      .memo-tags { margin-top: 12px; }
+      .memo-tag { display: inline-block; margin-right: 12px; font-size: 12px; color: var(--c-base-purple); }
+      .memo-more { display: block; margin: 0 auto; padding: 2px 8px; border: 0; font: inherit; color: var(--c-base-black); cursor: pointer; background: linear-gradient(180deg, transparent 70%, rgba(101, 125, 225, 0.4) 0); }
+      .memo-more[hidden] { display: none; }
+      .memo-empty { color: var(--c-base-blacklight); padding: 32px 0; }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="main">
+      <%- include('./includes/header') %>
+
+      <div class="content-container">
+        <div class="memos-page">
+          <h2 class="page-title">闪念</h2>
+          <% const memoList = memos || [] %>
+          <% if (memoList.length > 0) { %>
+            <div class="post-info page-subtitle">共 <%= memoList.length %> 条</div>
+            <div class="memo-list" v-pre>
+              <% memoList.forEach(function(memo) { %>
+                <article class="memo-item" data-memo>
+                  <div class="post-info">
+                    <span><i class="icon-calendar-outline"></i> <time datetime="<%= memo.createdAtISO %>"><%= memo.dateFormat %></time></span>
+                  </div>
+                  <div class="post-content">
+                    <%- memo.content %>
+                  </div>
+                  <% if (memo.tags && memo.tags.length > 0) { %>
+                    <div class="memo-tags">
+                      <% memo.tags.forEach(function(tag) { %>
+                        <span class="memo-tag"># <%= tag %></span>
+                      <% }); %>
+                    </div>
+                  <% } %>
+                </article>
+              <% }); %>
+            </div>
+            <button type="button" class="memo-more" id="memo-more" hidden>加载更多</button>
+          <% } else { %>
+            <div class="memo-empty">还没有闪念</div>
+          <% } %>
+        </div>
+      </div>
+
+      <%- include('./includes/footer') %>
+    </div>
+    <%- include('./includes/scripts') %>
+    <script>
+      // 先显示最近的 20 条，其余点「加载更多」逐批展开；没有脚本时全部可见
+      (function () {
+        var PAGE_SIZE = 20
+        var items = document.querySelectorAll('[data-memo]')
+        var btn = document.getElementById('memo-more')
+        if (!btn || items.length <= PAGE_SIZE) return
+        var shown = PAGE_SIZE
+        for (var i = PAGE_SIZE; i < items.length; i++) items[i].hidden = true
+        btn.hidden = false
+        btn.addEventListener('click', function () {
+          var end = Math.min(shown + PAGE_SIZE, items.length)
+          for (var j = shown; j < end; j++) items[j].hidden = false
+          shown = end
+          if (shown >= items.length) btn.hidden = true
+        })
+      })()
+    </script>
+  </body>
+</html>
