@@ -1,12 +1,14 @@
 package facade
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"fmt"
 	"gridea-pro/backend/internal/domain"
 	"gridea-pro/backend/internal/service"
 	"gridea-pro/backend/internal/utils"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -17,6 +19,10 @@ type PostFacade struct {
 	// internal 用原子读写保存：切站（UpdateAppDir）会热替换它，
 	// 而 Wails 可能并发调用本 facade 的方法，原子读写避免"读到替换一半的状态"的 data race。
 	internal atomic.Pointer[service.PostService]
+
+	// imageHosting 指向应用级的图床 facade（切站时它就地替换内部 service，引用本身不变），
+	// 编辑器插图据此决定存本地还是传图床
+	imageHosting *ImageHostingFacade
 }
 
 func NewPostFacade(s *service.PostService) *PostFacade {
@@ -164,6 +170,46 @@ func (f *PostFacade) SaveImageBytesFromFrontend(name string, dataBase64 string) 
 		return "", fmt.Errorf("图片数据解码失败: %w", err)
 	}
 	return f.svc().SaveImageBytes(ctx, name, data)
+}
+
+// SaveEditorImageFromPath 编辑器插入本地图片文件（文件对话框选取）：开了图床就传图床，否则存到站点。
+// 返回写进正文的图片地址。编辑器的所有插图入口都走这里或 SaveEditorImageFromBytes，存哪由后端统一决定。
+func (f *PostFacade) SaveEditorImageFromPath(path string) (string, error) {
+	if f.imageHostingEnabled() {
+		file, err := f.imageHosting.svc().Upload(path)
+		if err != nil {
+			return "", err
+		}
+		return file.URL, nil
+	}
+	paths, err := f.UploadImages([]domain.UploadedFile{{Name: filepath.Base(path), Path: path}})
+	if err != nil {
+		return "", err
+	}
+	if len(paths) == 0 || paths[0] == "" {
+		return "", fmt.Errorf("保存图片失败")
+	}
+	return paths[0], nil
+}
+
+// SaveEditorImageFromBytes 编辑器插入图片数据（粘贴、拖拽，前端以 base64 传入）：开了图床就传图床，否则存到站点。
+func (f *PostFacade) SaveEditorImageFromBytes(name string, dataBase64 string) (string, error) {
+	if !f.imageHostingEnabled() {
+		return f.SaveImageBytesFromFrontend(name, dataBase64)
+	}
+	data, err := base64.StdEncoding.DecodeString(dataBase64)
+	if err != nil {
+		return "", fmt.Errorf("图片数据解码失败: %w", err)
+	}
+	file, err := f.imageHosting.svc().UploadReader(name, bytes.NewReader(data))
+	if err != nil {
+		return "", err
+	}
+	return file.URL, nil
+}
+
+func (f *PostFacade) imageHostingEnabled() bool {
+	return f.imageHosting != nil && f.imageHosting.svc().Enabled()
 }
 
 // Helper to map Form to Domain Entity

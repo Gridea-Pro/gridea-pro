@@ -164,7 +164,7 @@ func NewAppServices(appDir string, assets embed.FS) *AppServices {
 	imageHostingService := service.NewImageHostingService(imageHostingRepo)
 
 	// 3. Wrap with Facades
-	return &AppServices{
+	services := &AppServices{
 		Category:             NewCategoryFacade(categoryService, postRepo),
 		Post:                 NewPostFacade(postService),
 		Menu:                 NewMenuFacade(menuService),
@@ -236,6 +236,8 @@ func NewAppServices(appDir string, assets embed.FS) *AppServices {
 		},
 		assets: assets,
 	}
+	services.Post.imageHosting = services.ImageHosting
+	return services
 }
 
 // InvalidateAllCaches 清除所有仓库的内存缓存，使下次访问时从磁盘重新加载
