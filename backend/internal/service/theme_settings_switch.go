@@ -6,39 +6,30 @@ import (
 	"gridea-pro/backend/internal/domain"
 )
 
-// switchThemeSettings 在换主题时交换自定义设置：旧主题的整份设置存进存档，新主题有存档就原样取出。
+// switchThemeSettings 在换主题时切换当前主题的自定义设置。各主题的设置各占一格、原地不动：
+// 旧主题当前那份写回它自己那一格，新主题用过就取它那一格，没用过才从旧主题带值预填。
 //
-// 新主题没有存档时，从旧主题那份设置里带过去新主题声明过的配置项。早期版本所有主题共用一份设置，
-// 用户在 A、B 之间来回切换时 A 的值一直留在这份设置里；升级后第一次切回 A 若从空白开始，
-// 看起来就像设置丢了。带值规则见 carryOverSettings。
-//
-// 旧主题那份设置整份存档（包括早年混进来的其他主题的配置项），任何值都不会因换主题而被删掉。
+// 带值是因为早期版本所有主题共用一份设置，用户在 A、B 之间来回切换时 A 的值一直留在这份设置里；
+// 升级后第一次切到 A 若从空白开始，看起来就像设置丢了。带值规则见 carryOverSettings。
 // 不修改 cfg 原有的 map（它们可能与仓库缓存共享），一律新建。
 func switchThemeSettings(cfg *domain.ThemeConfig, oldTheme string, newSchema []interface{}) {
 	newTheme := cfg.ThemeName
-	archive := make(map[string]map[string]interface{}, len(cfg.CustomConfigArchive)+1)
-	for k, v := range cfg.CustomConfigArchive {
-		archive[k] = v
+	all := make(map[string]map[string]interface{}, len(cfg.ThemeCustomConfigs)+1)
+	for name, settings := range cfg.ThemeCustomConfigs {
+		all[name] = settings
 	}
-
 	leaving := cfg.CustomConfig
-	if len(leaving) > 0 {
-		archive[oldTheme] = leaving
-	} else {
-		delete(archive, oldTheme) // 旧主题是默认设置，存档里也不留旧值
+	if leaving == nil {
+		leaving = map[string]interface{}{}
 	}
+	all[oldTheme] = leaving
 
-	if saved, ok := archive[newTheme]; ok {
+	if saved, ok := all[newTheme]; ok {
 		cfg.CustomConfig = saved
-		delete(archive, newTheme)
 	} else {
 		cfg.CustomConfig = carryOverSettings(leaving, newSchema)
 	}
-
-	if len(archive) == 0 {
-		archive = nil
-	}
-	cfg.CustomConfigArchive = archive
+	cfg.ThemeCustomConfigs = all
 }
 
 // carryOverSettings 从 from 中挑出新主题声明过的配置项。

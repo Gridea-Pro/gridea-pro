@@ -64,7 +64,7 @@ func saveManifest(manifestPath string, m *scaffoldManifest) error {
 //     disk also get missing files topped up, so template files added by a new app
 //     version reach existing sites — existing files are never overwritten.
 //   - Config & static files: always checked, re-created if missing (skip if exists)
-//   - output/ directory & config.json sourceFolder: patched on every startup
+//   - output/ directory: ensured on every startup
 func (s *ScaffoldService) InitSite(appDir string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -184,19 +184,7 @@ func (s *ScaffoldService) InitSite(appDir string) error {
 	// 8. Always ensure output directory exists
 	_ = os.MkdirAll(filepath.Join(appDir, "output"), 0755)
 
-	// 9. Always patch config.json with current sourceFolder
-	configPath := filepath.Join(appDir, "config", "config.json")
-	if content, err := os.ReadFile(configPath); err == nil {
-		var config map[string]interface{}
-		if err := json.Unmarshal(content, &config); err == nil {
-			config["sourceFolder"] = appDir
-			if data, err := json.MarshalIndent(config, "", "  "); err == nil {
-				_ = os.WriteFile(configPath, data, 0644)
-			}
-		}
-	}
-
-	// 10. Clean up legacy marker file
+	// 9. Clean up legacy marker file
 	_ = os.Remove(filepath.Join(appDir, ".initialized"))
 
 	return nil

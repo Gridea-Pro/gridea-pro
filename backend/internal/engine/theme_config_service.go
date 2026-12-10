@@ -98,8 +98,7 @@ func (s *ThemeConfigService) MergeConfig(
 	return result
 }
 
-// GetFinalConfig 获取最终配置：主题默认配置 + 用户自定义配置合并
-// 用户配置存储于 {appDir}/config/config.json 的 customConfig 字段
+// GetFinalConfig 获取最终配置：主题默认配置 + 该主题的用户自定义配置合并
 func (s *ThemeConfigService) GetFinalConfig(themeName string) (map[string]interface{}, error) {
 	// Phase 1：读取主题默认配置
 	defaultConfig, err := s.GetDefaultConfig(themeName)
@@ -108,7 +107,7 @@ func (s *ThemeConfigService) GetFinalConfig(themeName string) (map[string]interf
 	}
 
 	// Phase 2：读取用户已保存的配置并合并（用户配置优先）
-	userConfig := s.loadUserConfig()
+	userConfig := s.loadUserConfig(themeName)
 	if len(userConfig) > 0 {
 		return s.MergeConfig(defaultConfig, userConfig), nil
 	}
@@ -116,22 +115,16 @@ func (s *ThemeConfigService) GetFinalConfig(themeName string) (map[string]interf
 	return defaultConfig, nil
 }
 
-// loadUserConfig 读取用户已保存的主题自定义配置
-// 路径：{appDir}/config/config.json 中的 customConfig 字段
-func (s *ThemeConfigService) loadUserConfig() map[string]interface{} {
-	configPath := filepath.Join(s.appDir, "config", "config.json")
-	data, err := os.ReadFile(configPath)
+// loadUserConfig 读取某个主题已保存的自定义配置。
+// 配置文件格式（新老两种）只由 domain.ParseThemeConfigFile 解释，这里不自行解析。
+func (s *ThemeConfigService) loadUserConfig(themeName string) map[string]interface{} {
+	data, err := os.ReadFile(filepath.Join(s.appDir, "config", "config.json"))
 	if err != nil {
 		return nil
 	}
-
-	var raw map[string]interface{}
-	if err := json.Unmarshal(data, &raw); err != nil {
+	cfg, err := domain.ParseThemeConfigFile(data)
+	if err != nil {
 		return nil
 	}
-
-	if cc, ok := raw["customConfig"].(map[string]interface{}); ok {
-		return cc
-	}
-	return nil
+	return cfg.ThemeCustomConfigs[themeName]
 }

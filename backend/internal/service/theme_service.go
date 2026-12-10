@@ -35,9 +35,9 @@ func (s *ThemeService) LoadThemeConfig(ctx context.Context) (domain.ThemeConfig,
 
 // SaveThemeConfig 保存站点与主题配置（主题选择、站点信息、个性化、MCP 都走这里）。
 //
-// 主题自定义设置及其存档只以磁盘为准，忽略传入值：调用方带来的往往是界面缓存里的旧副本，
+// 这里只改公共配置。各主题的自定义设置只以磁盘为准、忽略传入值：调用方带来的往往是界面缓存里的旧副本，
 // 照单全收会把过期或别的站点的设置写回来（#146）。自定义设置只由 SaveThemeCustomConfig 修改；
-// 主题发生切换时在这里把旧主题的设置存档、取出新主题的设置。
+// 换主题时只切换「当前主题」，各主题的设置原地不动，新主题第一次使用时按 switchThemeSettings 预填。
 func (s *ThemeService) SaveThemeConfig(ctx context.Context, config domain.ThemeConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -47,7 +47,7 @@ func (s *ThemeService) SaveThemeConfig(ctx context.Context, config domain.ThemeC
 		return err
 	}
 	config.CustomConfig = current.CustomConfig
-	config.CustomConfigArchive = current.CustomConfigArchive
+	config.ThemeCustomConfigs = current.ThemeCustomConfigs
 
 	if current.ThemeName != "" && config.ThemeName != current.ThemeName {
 		var schema []interface{}
@@ -64,7 +64,7 @@ func (s *ThemeService) SaveThemeConfig(ctx context.Context, config domain.ThemeC
 	return s.repo.SaveConfig(ctx, config)
 }
 
-// SaveThemeCustomConfig 保存当前主题的自定义设置，其他主题的存档不动。
+// SaveThemeCustomConfig 保存当前主题的自定义设置，其他主题的设置不动。
 // themeName 是表单装载时所属的主题，与当前主题不一致说明表单已过期（期间换过主题），拒绝保存。
 func (s *ThemeService) SaveThemeCustomConfig(ctx context.Context, themeName string, custom map[string]interface{}) error {
 	s.mu.Lock()
