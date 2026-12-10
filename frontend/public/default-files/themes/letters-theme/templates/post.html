@@ -41,12 +41,12 @@
   {% endif %}
 
   <div class="post-content-wrapper">
-    <div class="post-content" v-pre>{{ post.content }}</div>
+    <div class="post-content" v-pre>{{ post.content|safe }}</div>
 
     {% if post.toc and theme_config.showToc %}
     <aside class="toc-container">
       <div class="toc-title">Table of Contents</div>
-      {{ post.toc }}
+      {{ post.toc|safe }}
     </aside>
     {% endif %}
   </div>
