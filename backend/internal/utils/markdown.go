@@ -67,6 +67,12 @@ func (linkProtocolGuard) Transform(node *ast.Document, reader text.Reader, _ par
 	})
 }
 
+func headingIDOption() goldmark.Option {
+	return goldmark.WithParserOptions(
+		parser.WithASTTransformers(util.Prioritized(headingIDTransformer{}, 1000)),
+	)
+}
+
 func linkGuardOption() goldmark.Option {
 	return goldmark.WithParserOptions(
 		parser.WithASTTransformers(util.Prioritized(linkProtocolGuard{}, 999)),
@@ -83,14 +89,14 @@ func emojiExtension() goldmark.Extender {
 func init() {
 	mdSafe = goldmark.New(
 		goldmark.WithExtensions(extension.GFM, cjkfriendly.CJKFriendlyEmphasisAndStrikethrough, extension.Typographer, extension.Footnote, KatexExtension(), DialectExtension(), SmartQuoteExtension(), emojiExtension()),
-		goldmark.WithParserOptions(parser.WithAutoHeadingID()),
+		headingIDOption(),
 		linkGuardOption(),
 		goldmark.WithRendererOptions(html.WithHardWraps(), html.WithXHTML()),
 	)
 
 	mdUnsafe = goldmark.New(
 		goldmark.WithExtensions(extension.GFM, cjkfriendly.CJKFriendlyEmphasisAndStrikethrough, extension.Typographer, extension.Footnote, KatexExtension(), DialectExtension(), SmartQuoteExtension(), emojiExtension()),
-		goldmark.WithParserOptions(parser.WithAutoHeadingID()),
+		headingIDOption(),
 		linkGuardOption(),
 		goldmark.WithRendererOptions(
 			html.WithHardWraps(),
@@ -111,13 +117,28 @@ func ToHTMLUnsafe(markdown string) string {
 	return convert(mdUnsafe, markdown)
 }
 
+// ToHTMLUnsafeWithTOC 同 ToHTMLUnsafe，另外返回文章目录 HTML（h1–h4，没有标题时为空串）。
+// 目录链接与正文标题的锚点出自同一次解析，二者必然一致。
+func ToHTMLUnsafeWithTOC(markdown string) (htmlOut, toc string) {
+	pc := parser.NewContext()
+	htmlOut = convertWithContext(mdUnsafe, markdown, pc)
+	if entries, ok := pc.Get(tocEntriesKey).([]tocEntry); ok {
+		toc = renderTOC(entries)
+	}
+	return htmlOut, toc
+}
+
 // 统一的内部转换逻辑
 func convert(engine goldmark.Markdown, markdown string) string {
+	return convertWithContext(engine, markdown, parser.NewContext())
+}
+
+func convertWithContext(engine goldmark.Markdown, markdown string, pc parser.Context) string {
 	if markdown == "" {
 		return ""
 	}
 	var buf bytes.Buffer
-	if err := engine.Convert([]byte(markdown), &buf); err != nil {
+	if err := engine.Convert([]byte(markdown), &buf, parser.WithContext(pc)); err != nil {
 		// fallback: simple wrapper
 		return "<p>" + markdown + "</p>"
 	}

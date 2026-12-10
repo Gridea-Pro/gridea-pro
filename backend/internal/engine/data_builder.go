@@ -609,7 +609,7 @@ func (b *TemplateDataBuilder) convertPost(post domain.Post, config domain.ThemeC
 	}
 
 	// 将 Markdown 内容转换为 HTML
-	contentHTML := utils.ToHTMLUnsafe(post.Content)
+	contentHTML, tocHTML := utils.ToHTMLUnsafeWithTOC(post.Content)
 	abstractHTML := utils.ToHTML(abstract)
 
 	return template.PostView{
@@ -637,7 +637,7 @@ func (b *TemplateDataBuilder) convertPost(post domain.Post, config domain.ThemeC
 			Minutes: readingTime,
 			Text:    fmt.Sprintf("%d 分钟阅读", readingTime),
 		},
-		Toc: "", // TODO: 生成文章目录
+		Toc: htmlTemplate.HTML(tocHTML),
 	}
 }
 
