@@ -20,7 +20,7 @@ func TestParseThemeConfigFile_Legacy(t *testing.T) {
 	}
 }
 
-// 新格式写出再读回，公共配置与各主题设置都不变；当前主题以 CustomConfig 为准。
+// 新格式写出再读回，共用配置与各主题设置都不变；当前主题以 CustomConfig 为准。
 func TestThemeConfigFile_RoundTrip(t *testing.T) {
 	in := ThemeConfig{
 		ThemeName: "fly", SiteName: "站", KatexEnabled: false,
@@ -48,7 +48,7 @@ func TestThemeConfigFile_RoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	if out.SiteName != "站" || out.KatexEnabled {
-		t.Fatalf("公共配置应原样读回，实际 %+v", out)
+		t.Fatalf("共用配置应原样读回，实际 %+v", out)
 	}
 	want := map[string]map[string]interface{}{"fly": {"skin": "dark"}, "notes": {"siteFont": "serif"}}
 	if !reflect.DeepEqual(out.ThemeCustomConfigs, want) || out.CustomConfig["skin"] != "dark" {
@@ -58,7 +58,7 @@ func TestThemeConfigFile_RoundTrip(t *testing.T) {
 
 // 当前主题从没保存过自定义设置：读出为空，写出时占一格空对象，表示「用过、用默认值」。
 func TestThemeConfigFile_CurrentThemeWithoutSettings(t *testing.T) {
-	cfg, err := ParseThemeConfigFile([]byte(`{"common":{"themeName":"simple"},"themeCustomConfigs":{"fly":{"skin":"dark"}}}`))
+	cfg, err := ParseThemeConfigFile([]byte(`{"sharedConfig":{"themeName":"simple"},"themeCustomConfigs":{"fly":{"skin":"dark"}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}

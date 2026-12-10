@@ -1,5 +1,5 @@
 {
-  "common": {
+  "sharedConfig": {
     "themeName": "inotes",
     "postPageSize": 10,
     "archivesPageSize": 50,

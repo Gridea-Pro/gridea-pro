@@ -8,11 +8,11 @@ import (
 // 站点配置文件 config/config.json 的格式：
 //
 //	{
-//	  "common":             { 公共配置：选择主题、基础配置、个性化，对所有主题生效 },
+//	  "sharedConfig":       { 所有主题共用的配置：选择主题、基础配置、个性化 },
 //	  "themeCustomConfigs": { "<主题目录名>": { 该主题的自定义配置 }, ... }
 //	}
 //
-// 换主题只改 common.themeName，各主题的自定义配置原地不动。
+// 换主题只改 sharedConfig.themeName，各主题的自定义配置原地不动。
 // 内存里的 ThemeConfig 仍是扁平结构，前端、MCP、渲染引擎拿到的数据格式不变；
 // 格式转换只发生在读写这个文件时，所有读写都必须经过 ParseThemeConfigFile / MarshalThemeConfigFile。
 //
@@ -20,12 +20,12 @@ import (
 // 读老格式时这份设置归当前主题；保存时一律写新格式。
 
 const (
-	themeConfigFileCommonKey = "common"
+	themeConfigFileSharedKey = "sharedConfig"
 	themeConfigFileCustomKey = "themeCustomConfigs"
 )
 
 type themeConfigFile struct {
-	Common             json.RawMessage                   `json:"common"`
+	SharedConfig       json.RawMessage                   `json:"sharedConfig"`
 	ThemeCustomConfigs map[string]map[string]interface{} `json:"themeCustomConfigs"`
 }
 
@@ -35,7 +35,7 @@ func IsLegacyThemeConfigFile(data []byte) bool {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return false
 	}
-	_, ok := raw[themeConfigFileCommonKey]
+	_, ok := raw[themeConfigFileSharedKey]
 	return !ok
 }
 
@@ -56,11 +56,11 @@ func ParseThemeConfigFile(data []byte) (ThemeConfig, error) {
 	if err := json.Unmarshal(data, &file); err != nil {
 		return ThemeConfig{}, err
 	}
-	// 公共配置走 ThemeConfig.UnmarshalJSON，缺字段时的默认值规则与老格式一致
-	if err := json.Unmarshal(file.Common, &cfg); err != nil {
-		return ThemeConfig{}, fmt.Errorf("解析公共配置失败: %w", err)
+	// 共用配置走 ThemeConfig.UnmarshalJSON，缺字段时的默认值规则与老格式一致
+	if err := json.Unmarshal(file.SharedConfig, &cfg); err != nil {
+		return ThemeConfig{}, fmt.Errorf("解析共用配置失败: %w", err)
 	}
-	// 公共区里不应出现自定义设置；即使手工写进去也不认，以主题自定义配置区为准
+	// 共用配置区里不应出现自定义设置；即使手工写进去也不认，以主题自定义配置区为准
 	cfg.CustomConfig = nil
 	cfg.ThemeCustomConfigs = file.ThemeCustomConfigs
 	if saved, ok := cfg.ThemeCustomConfigs[cfg.ThemeName]; ok {
@@ -84,12 +84,12 @@ func MarshalThemeConfigFile(cfg ThemeConfig) ([]byte, error) {
 		custom[cfg.ThemeName] = current
 	}
 
-	common := cfg
-	common.CustomConfig = nil
-	common.ThemeCustomConfigs = nil
-	commonJSON, err := json.Marshal(common)
+	shared := cfg
+	shared.CustomConfig = nil
+	shared.ThemeCustomConfigs = nil
+	sharedJSON, err := json.Marshal(shared)
 	if err != nil {
 		return nil, err
 	}
-	return json.MarshalIndent(themeConfigFile{Common: commonJSON, ThemeCustomConfigs: custom}, "", "  ")
+	return json.MarshalIndent(themeConfigFile{SharedConfig: sharedJSON, ThemeCustomConfigs: custom}, "", "  ")
 }

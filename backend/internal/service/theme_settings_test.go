@@ -129,14 +129,14 @@ func TestThemeSettings_SwitchKeepsEachThemeSeparate(t *testing.T) {
 		t.Fatalf("beta 应为 %v，实际 %v", beta, got)
 	}
 
-	// 文件结构：公共配置区 + 按主题分开的自定义配置区，顶层没有别的东西
+	// 文件结构：共用配置区 + 按主题分开的自定义配置区，顶层没有别的东西
 	file := readConfigFile(t, appDir)
 	if len(file) != 2 {
-		t.Fatalf("配置文件顶层应只有公共配置和主题自定义配置两个区域，实际 %v", file)
+		t.Fatalf("配置文件顶层应只有共用配置和主题自定义配置两个区域，实际 %v", file)
 	}
-	common, _ := file["common"].(map[string]interface{})
-	if common["themeName"] != "beta" || common["customConfig"] != nil {
-		t.Fatalf("公共配置区应记录当前主题且不含自定义设置，实际 %v", common)
+	shared, _ := file["sharedConfig"].(map[string]interface{})
+	if shared["themeName"] != "beta" || shared["customConfig"] != nil {
+		t.Fatalf("共用配置区应记录当前主题且不含自定义设置，实际 %v", shared)
 	}
 	custom, _ := file["themeCustomConfigs"].(map[string]interface{})
 	if !reflect.DeepEqual(custom["alpha"], alpha) || !reflect.DeepEqual(custom["beta"], beta) {
@@ -179,7 +179,7 @@ func TestThemeSettings_RejectStaleThemeForm(t *testing.T) {
 
 // 主题选择、站点信息、个性化保存时带来的自定义设置一律忽略，以磁盘为准。
 func TestThemeSettings_SaveThemeConfigIgnoresIncomingCustomConfig(t *testing.T) {
-	s, _ := newThemeSite(t, `{"common":{"themeName":"alpha"},"themeCustomConfigs":{"alpha":{"memosServer":"https://a"},"beta":{"gallery":"相册"}}}`)
+	s, _ := newThemeSite(t, `{"sharedConfig":{"themeName":"alpha"},"themeCustomConfigs":{"alpha":{"memosServer":"https://a"},"beta":{"gallery":"相册"}}}`)
 	cfg, _ := s.LoadThemeConfig(context.Background())
 	cfg.SiteName = "新站名"
 	cfg.CustomConfig = map[string]interface{}{"memosServer": "别的站点的值"}
