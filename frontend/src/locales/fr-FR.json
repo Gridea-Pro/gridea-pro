@@ -709,6 +709,9 @@
     },
     "render": {
       "failed": "Échec du rendu"
+    },
+    "theme": {
+      "staleForm": "Le site ou le thème a changé depuis l’ouverture de cette page. Rouvrez les réglages puis enregistrez à nouveau."
     }
   },
   "editor": {

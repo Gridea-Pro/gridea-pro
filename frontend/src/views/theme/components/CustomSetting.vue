@@ -265,6 +265,7 @@ import { Plus, Minus, Upload, RotateCcw } from '@lucide/vue'
 import type { IThemeConfigItem } from '@/interfaces/theme'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { saveErrorMessage } from '@/helpers/error-i18n'
 import { useSiteStore } from '@/stores/site'
 import { toast } from '@/helpers/toast'
 import urlJoin from 'url-join'
@@ -291,6 +292,9 @@ const confirmReset = (callback: () => void) => {
 const { t } = useI18n()
 const router = useRouter()
 const siteStore = useSiteStore()
+// 表单所属的站点与主题，保存时交给后端核对：保存只作用于当前站点的当前主题
+const formSiteDir = siteStore.site.appDir
+const formThemeName = siteStore.site.themeConfig?.themeName || ''
 
 const form = reactive<Record<string, any>>({})
 
@@ -371,19 +375,19 @@ const getPostTitleByLink = (link: string) => {
 const saveThemeCustomConfig = async () => {
   console.log('this.form', form)
   try {
-    await SaveThemeCustomConfigFromFrontend(form)
+    await SaveThemeCustomConfigFromFrontend(form, formSiteDir, formThemeName)
     siteStore.site.themeCustomConfig = { ...form }
     toast.success(t('settings.theme.configSaved'))
   } catch (e) {
     console.error(e)
-    toast.error(t('settings.theme.saveFailed'))
+    toast.error(saveErrorMessage(e, t))
   }
 }
 
 const resetThemeCustomConfig = () => {
   confirmReset(async () => {
     try {
-      await SaveThemeCustomConfigFromFrontend({})
+      await SaveThemeCustomConfigFromFrontend({}, formSiteDir, formThemeName)
       siteStore.site.themeCustomConfig = {}
       Object.keys(form).forEach(key => {
         delete form[key]

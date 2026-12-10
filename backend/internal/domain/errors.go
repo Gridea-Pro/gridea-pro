@@ -1,5 +1,7 @@
 package domain
 
+import "errors"
+
 // Error code constants for user-visible errors.
 // These are returned to the frontend as error messages,
 // and the frontend translates them using i18n keys.
@@ -18,4 +20,8 @@ const (
 	ErrNetlifyTokenMissing  = "error.deploy.netlifyTokenMissing"
 	ErrSftpConfigMissing    = "error.deploy.sftpConfigMissing"
 	ErrRenderFailed         = "error.render.failed"
+	ErrThemeStaleForm       = "error.theme.staleForm"
 )
+
+// ErrStaleSettingsForm 设置表单装载后站点或主题已切换，再保存会把旧表单写进当前站点 / 主题，拒绝保存。
+var ErrStaleSettingsForm = errors.New(ErrThemeStaleForm)

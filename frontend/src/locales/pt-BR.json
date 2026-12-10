@@ -709,6 +709,9 @@
     },
     "render": {
       "failed": "Falha na renderização"
+    },
+    "theme": {
+      "staleForm": "O site ou o tema mudou desde que esta página foi aberta. Reabra as configurações e salve novamente."
     }
   },
   "editor": {

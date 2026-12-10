@@ -31,13 +31,13 @@ ref="lineRef" class="tab-transition absolute bottom-0 h-[2px] bg-primary rounded
             <theme-selection @change-tab="handleChangeTab"></theme-selection>
           </TabPanel>
           <TabPanel :unmount="false" class="focus:outline-none">
-            <site-info-setting></site-info-setting>
+            <site-info-setting :key="siteKey"></site-info-setting>
           </TabPanel>
           <TabPanel :unmount="false" class="focus:outline-none">
-            <personalization-setting></personalization-setting>
+            <personalization-setting :key="siteThemeKey"></personalization-setting>
           </TabPanel>
           <TabPanel :unmount="false" class="focus:outline-none">
-            <custom-setting></custom-setting>
+            <custom-setting :key="siteThemeKey"></custom-setting>
           </TabPanel>
         </TabPanels>
       </div>
@@ -54,9 +54,16 @@ import ThemeSelection from './components/ThemeSelection.vue'
 import SiteInfoSetting from './components/SiteInfoSetting.vue'
 import PersonalizationSetting from './components/PersonalizationSetting.vue'
 import CustomSetting from './components/CustomSetting.vue'
+import { useSiteStore } from '@/stores/site'
 
 const { t } = useI18n()
+const siteStore = useSiteStore()
 const route = useRoute()
+
+// 设置表单只在挂载时从 store 读一次，而各 TabPanel 不卸载；切站点、换主题后必须重新挂载，
+// 否则表单停留在上一个站点 / 主题的内容，一保存就写进当前站点（#146）
+const siteKey = computed(() => siteStore.site.appDir || '')
+const siteThemeKey = computed(() => `${siteKey.value}|${siteStore.site.themeConfig?.themeName || ''}`)
 const router = useRouter()
 
 const tabs = ['selection', 'siteInfo', 'personalization', 'custom']
