@@ -1,26 +1,20 @@
 {
-    "domain": "",
-    "repository": "",
-    "branch": "",
-    "username": "",
-    "email": "",
-    "token": "",
-    "cname": "",
-    "sourceFolder": "",
+  "common": {
     "themeName": "inotes",
     "postPageSize": 10,
     "archivesPageSize": 50,
     "siteName": "Gridea Pro",
     "siteDescription": "Welcome to Gridea Pro",
     "footerInfo": "Powered by Gridea Pro",
-    "showFeatureImage": true,
+    "domain": "",
     "postUrlFormat": "SLUG",
     "tagUrlFormat": "SLUG",
     "dateFormat": "YYYY-MM-DD",
     "feedFullText": true,
     "feedCount": 10,
-    "archivesPath": "archives",
     "postPath": "post",
     "tagPath": "tag",
     "linkPath": "links"
+  },
+  "themeCustomConfigs": {}
 }

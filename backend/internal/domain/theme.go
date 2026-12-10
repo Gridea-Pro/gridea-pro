@@ -54,13 +54,13 @@ type ThemeConfig struct {
 	// 升级后不需要用户重新打开开关。
 	KatexEnabled bool `json:"katexEnabled"`
 
-	// CustomConfig 当前主题的自定义设置。位置和格式保持不变，老版本、第三方主题与 MCP 照常读取。
+	// CustomConfig 当前主题的自定义设置。界面、MCP、渲染引擎都只读写这一份。
+	// 存盘时它就是 ThemeCustomConfigs[ThemeName]，以它为准（见 MarshalThemeConfigFile）。
 	CustomConfig map[string]interface{} `json:"customConfig,omitempty"`
 
-	// CustomConfigArchive 其他主题的自定义设置存档（主题目录名 → 设置），不含当前主题。
-	// 换主题时把旧主题的设置存进来、把新主题的取出去，切回来时原样恢复。
-	// 退回旧版本时旧版本不认识这一项，再保存会丢掉存档，但当前主题的设置不受影响。
-	CustomConfigArchive map[string]map[string]interface{} `json:"customConfigArchive,omitempty"`
+	// ThemeCustomConfigs 各主题的自定义设置（主题目录名 → 设置），对应配置文件的主题自定义配置区。
+	// 只在服务层换主题时使用，不经 JSON 下发给前端，前端始终只看到当前主题的 CustomConfig。
+	ThemeCustomConfigs map[string]map[string]interface{} `json:"-"`
 }
 
 // UnmarshalJSON 自定义反序列化：对老配置（缺 katexEnabled 字段）默认开 KaTeX。

@@ -107,7 +107,11 @@ func (r *themeRepository) loadConfigIfNeeded() error {
 		return nil
 	}
 
-	if err := LoadJSONFile(configPath, &config); err != nil {
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		return err
+	}
+	if config, err = domain.ParseThemeConfigFile(data); err != nil {
 		return err
 	}
 
@@ -136,11 +140,42 @@ func (r *themeRepository) SaveConfig(ctx context.Context, config domain.ThemeCon
 	defer r.mu.Unlock()
 
 	configPath := filepath.Join(r.appDir, "config", "config.json")
-	if err := SaveJSONFile(configPath, config); err != nil {
+	if err := backupLegacyThemeConfig(configPath); err != nil {
+		return err
+	}
+	data, err := domain.MarshalThemeConfigFile(config)
+	if err != nil {
+		return err
+	}
+	if err := WriteFileAtomic(configPath, data, 0644); err != nil {
 		return err
 	}
 
 	r.configCache = &config
 	r.configLoaded = true
 	return nil
+}
+
+// legacyThemeConfigBackupName 升级前格式的配置文件在第一次改写成新格式前留的原样副本。
+// 退回旧版本时，把它改回 config.json 即可恢复旧版本能读的配置。
+const legacyThemeConfigBackupName = "config.legacy-backup.json"
+
+// backupLegacyThemeConfig 在老格式的配置文件第一次被改写前原样留一份副本；已有副本时不覆盖，
+// 保证副本始终是升级前的原始内容。文件不存在或已是新格式时什么都不做。
+func backupLegacyThemeConfig(configPath string) error {
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if !domain.IsLegacyThemeConfigFile(data) {
+		return nil
+	}
+	backupPath := filepath.Join(filepath.Dir(configPath), legacyThemeConfigBackupName)
+	if _, err := os.Stat(backupPath); err == nil {
+		return nil
+	}
+	return WriteFileAtomic(backupPath, data, 0644)
 }

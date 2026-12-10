@@ -78,8 +78,8 @@ func TestThemeSettings_UpgradeAndSwitchBackKeepsEverything(t *testing.T) {
 	legacy := map[string]interface{}{
 		"fontFamily": "wenkai", "memosServer": "https://memos.example.com", "shared": "共用值", "gallery": "旧 beta 值",
 	}
-	raw, _ := json.Marshal(map[string]interface{}{"themeName": "alpha", "customConfig": legacy})
-	s, _ := newThemeSite(t, string(raw))
+	raw, _ := json.Marshal(map[string]interface{}{"themeName": "alpha", "siteName": "老站点", "customConfig": legacy})
+	s, appDir := newThemeSite(t, string(raw))
 
 	if got := customOf(t, s); !reflect.DeepEqual(got, legacy) {
 		t.Fatalf("升级后当前主题的设置应原样保留，实际 %v", got)
@@ -96,6 +96,12 @@ func TestThemeSettings_UpgradeAndSwitchBackKeepsEverything(t *testing.T) {
 	switchTheme(t, s, "alpha")
 	if got := customOf(t, s); !reflect.DeepEqual(got, legacy) {
 		t.Fatalf("切回 alpha 应原样恢复 %v，实际 %v", legacy, got)
+	}
+
+	// 第一次改写前留下升级前文件的原样副本，之后再保存也不覆盖它
+	backup, err := os.ReadFile(filepath.Join(appDir, "config", "config.legacy-backup.json"))
+	if err != nil || string(backup) != string(raw) {
+		t.Fatalf("应原样备份升级前的配置文件，err=%v 内容=%s", err, backup)
 	}
 }
 
@@ -123,11 +129,18 @@ func TestThemeSettings_SwitchKeepsEachThemeSeparate(t *testing.T) {
 		t.Fatalf("beta 应为 %v，实际 %v", beta, got)
 	}
 
-	// 文件结构：当前主题在原位置，其他主题在存档里
+	// 文件结构：公共配置区 + 按主题分开的自定义配置区，顶层没有别的东西
 	file := readConfigFile(t, appDir)
-	archive, _ := file["customConfigArchive"].(map[string]interface{})
-	if _, ok := archive["alpha"]; !ok || len(archive) != 1 {
-		t.Fatalf("存档里应只有 alpha，实际 %v", archive)
+	if len(file) != 2 {
+		t.Fatalf("配置文件顶层应只有公共配置和主题自定义配置两个区域，实际 %v", file)
+	}
+	common, _ := file["common"].(map[string]interface{})
+	if common["themeName"] != "beta" || common["customConfig"] != nil {
+		t.Fatalf("公共配置区应记录当前主题且不含自定义设置，实际 %v", common)
+	}
+	custom, _ := file["themeCustomConfigs"].(map[string]interface{})
+	if !reflect.DeepEqual(custom["alpha"], alpha) || !reflect.DeepEqual(custom["beta"], beta) {
+		t.Fatalf("各主题应各存一份，实际 %v", custom)
 	}
 }
 
@@ -142,6 +155,11 @@ func TestThemeSettings_ResetOnlyCurrentTheme(t *testing.T) {
 	switchTheme(t, s, "alpha")
 	if got := customOf(t, s); got["memosServer"] != "https://a" {
 		t.Fatalf("重置 beta 不应影响 alpha，实际 %v", got)
+	}
+	// beta 已经用过（被恢复成默认），再切回去保持默认，不会重新从 alpha 带值
+	switchTheme(t, s, "beta")
+	if got := customOf(t, s); len(got) != 0 {
+		t.Fatalf("恢复默认过的 beta 应保持默认，实际 %v", got)
 	}
 }
 
@@ -161,11 +179,11 @@ func TestThemeSettings_RejectStaleThemeForm(t *testing.T) {
 
 // 主题选择、站点信息、个性化保存时带来的自定义设置一律忽略，以磁盘为准。
 func TestThemeSettings_SaveThemeConfigIgnoresIncomingCustomConfig(t *testing.T) {
-	s, _ := newThemeSite(t, `{"themeName":"alpha","customConfig":{"memosServer":"https://a"},"customConfigArchive":{"beta":{"gallery":"相册"}}}`)
+	s, _ := newThemeSite(t, `{"common":{"themeName":"alpha"},"themeCustomConfigs":{"alpha":{"memosServer":"https://a"},"beta":{"gallery":"相册"}}}`)
 	cfg, _ := s.LoadThemeConfig(context.Background())
 	cfg.SiteName = "新站名"
 	cfg.CustomConfig = map[string]interface{}{"memosServer": "别的站点的值"}
-	cfg.CustomConfigArchive = nil
+	cfg.ThemeCustomConfigs = nil
 	if err := s.SaveThemeConfig(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +191,7 @@ func TestThemeSettings_SaveThemeConfigIgnoresIncomingCustomConfig(t *testing.T) 
 	if got.SiteName != "新站名" {
 		t.Fatalf("站点信息应保存，实际 %q", got.SiteName)
 	}
-	if got.CustomConfig["memosServer"] != "https://a" || got.CustomConfigArchive["beta"]["gallery"] != "相册" {
-		t.Fatalf("自定义设置与存档应保持磁盘上的值，实际 %v %v", got.CustomConfig, got.CustomConfigArchive)
+	if got.CustomConfig["memosServer"] != "https://a" || got.ThemeCustomConfigs["beta"]["gallery"] != "相册" {
+		t.Fatalf("各主题的自定义设置应保持磁盘上的值，实际 %v %v", got.CustomConfig, got.ThemeCustomConfigs)
 	}
 }
