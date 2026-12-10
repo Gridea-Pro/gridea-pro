@@ -113,12 +113,7 @@ func (p *GitProvider) Deploy(ctx context.Context, outputDir string, setting *dom
 	gitignorePath := filepath.Join(outputDir, ".gitignore")
 	_ = os.WriteFile(gitignorePath, []byte(".DS_Store\nthumbnails/\n.gitignore\n"), 0644)
 
-	// 3.4 Add CNAME if configured
-	if setting.CNAME() != "" {
-		cnamePath := filepath.Join(outputDir, "CNAME")
-		_ = os.WriteFile(cnamePath, []byte(setting.CNAME()), 0644)
-		logger(fmt.Sprintf("Generated CNAME file: %s", setting.CNAME()))
-	}
+	// CNAME 由 DeployService 在每个平台发布前统一处理（PrepareCNAME），这里不再写入。
 
 	// 3.5 Add all files
 	// 注意：go-git 的 AddWithOptions 不接受 ctx，大站点会扫描全部文件计算 SHA，
