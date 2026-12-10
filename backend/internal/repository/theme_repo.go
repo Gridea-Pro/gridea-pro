@@ -59,11 +59,7 @@ func (r *themeRepository) GetAll(ctx context.Context) ([]domain.Theme, error) {
 }
 
 func (r *themeRepository) loadConfigIfNeeded() error {
-	configPath := filepath.Join(r.appDir, "config", "config.json")
-	var currentModTime int64 = 0
-	if info, err := os.Stat(configPath); err == nil {
-		currentModTime = info.ModTime().UnixNano()
-	}
+	currentModTime := themeSettingModTime(r.appDir)
 
 	r.mu.RLock()
 	if r.configLoaded && r.configModTime == currentModTime && currentModTime != 0 {
@@ -79,9 +75,11 @@ func (r *themeRepository) loadConfigIfNeeded() error {
 		return nil
 	}
 
-	var config domain.ThemeConfig
-
-	if _, err := os.Stat(configPath); os.IsNotExist(err) {
+	config, _, found, err := domain.ReadThemeSetting(r.appDir)
+	if err != nil {
+		return err
+	}
+	if !found {
 		r.configCache = &domain.ThemeConfig{
 			ThemeName:        "default",
 			PostPageSize:     10,
@@ -105,14 +103,6 @@ func (r *themeRepository) loadConfigIfNeeded() error {
 		r.configLoaded = true
 		r.configModTime = currentModTime
 		return nil
-	}
-
-	data, err := os.ReadFile(configPath)
-	if err != nil {
-		return err
-	}
-	if config, err = domain.ParseThemeConfigFile(data); err != nil {
-		return err
 	}
 
 	r.configCache = &config
@@ -139,15 +129,11 @@ func (r *themeRepository) SaveConfig(ctx context.Context, config domain.ThemeCon
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	configPath := filepath.Join(r.appDir, "config", "config.json")
-	if err := backupLegacyThemeConfig(configPath); err != nil {
-		return err
-	}
-	data, err := domain.MarshalThemeConfigFile(config)
+	data, err := domain.MarshalThemeSetting(config)
 	if err != nil {
 		return err
 	}
-	if err := WriteFileAtomic(configPath, data, 0644); err != nil {
+	if err := WriteFileAtomic(domain.ThemeSettingPath(r.appDir), data, 0644); err != nil {
 		return err
 	}
 
@@ -156,26 +142,33 @@ func (r *themeRepository) SaveConfig(ctx context.Context, config domain.ThemeCon
 	return nil
 }
 
-// legacyThemeConfigBackupName 升级前格式的配置文件在第一次改写成新格式前留的原样副本。
-// 退回旧版本时，把它改回 config.json 即可恢复旧版本能读的配置。
-const legacyThemeConfigBackupName = "config.legacy-backup.json"
-
-// backupLegacyThemeConfig 在老格式的配置文件第一次被改写前原样留一份副本；已有副本时不覆盖，
-// 保证副本始终是升级前的原始内容。文件不存在或已是新格式时什么都不做。
-func backupLegacyThemeConfig(configPath string) error {
-	data, err := os.ReadFile(configPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
+// themeSettingModTime 返回当前生效的主题设置文件（新文件，没有时为升级前的 config.json）的修改时间，
+// 两个都不存在时为 0。用于判断缓存是否过期。
+func themeSettingModTime(appDir string) int64 {
+	for _, p := range []string{domain.ThemeSettingPath(appDir), domain.LegacyThemeConfigPath(appDir)} {
+		if info, err := os.Stat(p); err == nil {
+			return info.ModTime().UnixNano()
 		}
+	}
+	return 0
+}
+
+// EnsureThemeSettingFile 站点还没有 theme_setting.json、但有升级前的 config.json 时，
+// 把老文件的内容转换成新格式写出来；老文件原样保留。已有新文件或两个都没有时什么都不做。
+//
+// 站点启动时要在补默认文件之前调用：否则默认的 theme_setting.json 会先被补上，
+// 读取时优先读新文件，老文件里的设置就被默认值盖住了。
+func EnsureThemeSettingFile(appDir string) error {
+	if _, err := os.Stat(domain.ThemeSettingPath(appDir)); err == nil {
+		return nil
+	}
+	cfg, source, found, err := domain.ReadThemeSetting(appDir)
+	if err != nil || !found || source != domain.LegacyThemeConfigPath(appDir) {
 		return err
 	}
-	if !domain.IsLegacyThemeConfigFile(data) {
-		return nil
+	data, err := domain.MarshalThemeSetting(cfg)
+	if err != nil {
+		return err
 	}
-	backupPath := filepath.Join(filepath.Dir(configPath), legacyThemeConfigBackupName)
-	if _, err := os.Stat(backupPath); err == nil {
-		return nil
-	}
-	return WriteFileAtomic(backupPath, data, 0644)
+	return WriteFileAtomic(domain.ThemeSettingPath(appDir), data, 0644)
 }

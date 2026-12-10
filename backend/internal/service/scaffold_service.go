@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"gridea-pro/backend/internal/repository"
 )
 
 type ScaffoldService struct {
@@ -156,7 +158,13 @@ func (s *ScaffoldService) InitSite(appDir string) error {
 		}
 	}
 
-	// 6. Scaffold config files, static files, images (always, skip if exists)
+	// 6. 升级前的站点只有 config/config.json：先把它转成 theme_setting.json，再补默认文件。
+	//    顺序不能反，否则默认的 theme_setting.json 先补上，读取时会优先读它，老设置就被默认值盖住了。
+	if err := repository.EnsureThemeSettingFile(appDir); err != nil {
+		return fmt.Errorf("迁移主题设置失败: %w", err)
+	}
+
+	// 7. Scaffold config files, static files, images (always, skip if exists)
 	// These are essential for app functionality — re-created if user accidentally deleted them
 	alwaysCopyDirs := []string{"config", "static", "images", "post-images"}
 	for _, dir := range alwaysCopyDirs {
@@ -178,13 +186,13 @@ func (s *ScaffoldService) InitSite(appDir string) error {
 		}
 	}
 
-	// 7. Save manifest
+	// 8. Save manifest
 	_ = saveManifest(manifestPath, manifest)
 
-	// 8. Always ensure output directory exists
+	// 9. Always ensure output directory exists
 	_ = os.MkdirAll(filepath.Join(appDir, "output"), 0755)
 
-	// 9. Clean up legacy marker file
+	// 10. Clean up legacy marker file
 	_ = os.Remove(filepath.Join(appDir, ".initialized"))
 
 	return nil

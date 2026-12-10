@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"gridea-pro/backend/internal/domain"
+
 	"github.com/dop251/goja"
 	"github.com/tdewolff/minify/v2"
 	"github.com/tdewolff/minify/v2/css"
@@ -186,7 +188,8 @@ func (m *AssetManager) compileLess(lessPath, buildDir string) error {
 		stylesDir,
 		overridePath,
 		filepath.Join(themePath, "config.json"),
-		filepath.Join(m.appDir, "config", "config.json"),
+		domain.ThemeSettingPath(m.appDir),
+		domain.LegacyThemeConfigPath(m.appDir),
 	)
 
 	// 尝试命中缓存：cache mtime >= latest source mtime 即有效

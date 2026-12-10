@@ -22,8 +22,8 @@ func testDefaultAssetsFS() fstest.MapFS {
 		"frontend/public/default-files/config/categories.json": &fstest.MapFile{
 			Data: []byte(`{"categories":[{"id":"DfCat0","name":"默认分类","slug":"default","description":"默认分类"}]}`),
 		},
-		"frontend/public/default-files/config/config.json": &fstest.MapFile{
-			Data: []byte(`{"themeName":"simple","siteName":"Gridea Pro"}`),
+		"frontend/public/default-files/config/theme_setting.json": &fstest.MapFile{
+			Data: []byte(`{"sharedConfig":{"themeName":"simple","siteName":"Gridea Pro"},"themeCustomConfigs":{}}`),
 		},
 		"frontend/public/default-files/config/menus.json": &fstest.MapFile{
 			Data: []byte(`{"menus":[]}`),

@@ -38,9 +38,17 @@ func newThemeSite(t *testing.T, config string) (*ThemeService, string) {
 	return NewThemeService(repository.NewThemeRepository(appDir), appDir), appDir
 }
 
+// writeThemeSetting 直接写新版的 theme_setting.json（模拟已升级过的站点）。
+func writeThemeSetting(t *testing.T, appDir, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(appDir, "config", "theme_setting.json"), []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func readConfigFile(t *testing.T, appDir string) map[string]interface{} {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(appDir, "config", "config.json"))
+	data, err := os.ReadFile(filepath.Join(appDir, "config", "theme_setting.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,10 +106,10 @@ func TestThemeSettings_UpgradeAndSwitchBackKeepsEverything(t *testing.T) {
 		t.Fatalf("切回 alpha 应原样恢复 %v，实际 %v", legacy, got)
 	}
 
-	// 第一次改写前留下升级前文件的原样副本，之后再保存也不覆盖它
-	backup, err := os.ReadFile(filepath.Join(appDir, "config", "config.legacy-backup.json"))
-	if err != nil || string(backup) != string(raw) {
-		t.Fatalf("应原样备份升级前的配置文件，err=%v 内容=%s", err, backup)
+	// 新版本只写 theme_setting.json，升级前的 config.json 原样保留，退回旧版本时仍能读
+	legacyFile, err := os.ReadFile(filepath.Join(appDir, "config", "config.json"))
+	if err != nil || string(legacyFile) != string(raw) {
+		t.Fatalf("升级前的 config.json 不应被改动，err=%v 内容=%s", err, legacyFile)
 	}
 }
 
@@ -179,7 +187,8 @@ func TestThemeSettings_RejectStaleThemeForm(t *testing.T) {
 
 // 主题选择、站点信息、个性化保存时带来的自定义设置一律忽略，以磁盘为准。
 func TestThemeSettings_SaveThemeConfigIgnoresIncomingCustomConfig(t *testing.T) {
-	s, _ := newThemeSite(t, `{"sharedConfig":{"themeName":"alpha"},"themeCustomConfigs":{"alpha":{"memosServer":"https://a"},"beta":{"gallery":"相册"}}}`)
+	s, appDir := newThemeSite(t, `{"themeName":"alpha"}`)
+	writeThemeSetting(t, appDir, `{"sharedConfig":{"themeName":"alpha"},"themeCustomConfigs":{"alpha":{"memosServer":"https://a"},"beta":{"gallery":"相册"}}}`)
 	cfg, _ := s.LoadThemeConfig(context.Background())
 	cfg.SiteName = "新站名"
 	cfg.CustomConfig = map[string]interface{}{"memosServer": "别的站点的值"}
