@@ -116,14 +116,10 @@ func (s *ThemeConfigService) GetFinalConfig(themeName string) (map[string]interf
 }
 
 // loadUserConfig 读取某个主题已保存的自定义配置。
-// 配置文件格式（新老两种）只由 domain.ParseThemeConfigFile 解释，这里不自行解析。
+// 文件位置与新老格式只由 domain.ReadThemeSetting 解释，这里不自行解析。
 func (s *ThemeConfigService) loadUserConfig(themeName string) map[string]interface{} {
-	data, err := os.ReadFile(filepath.Join(s.appDir, "config", "config.json"))
-	if err != nil {
-		return nil
-	}
-	cfg, err := domain.ParseThemeConfigFile(data)
-	if err != nil {
+	cfg, _, found, err := domain.ReadThemeSetting(s.appDir)
+	if err != nil || !found {
 		return nil
 	}
 	return cfg.ThemeCustomConfigs[themeName]

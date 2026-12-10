@@ -129,7 +129,7 @@ func (w *ResourceWatcher) watchLoop() {
 				})
 			} else {
 				// 3. Data 目录只接受外部工具放进来的 .md 文章变更。
-				//    所有 config/*.json 都由 app 自己通过原子写管理（包括 config.json
+				//    所有 config/*.json 都由 app 自己通过原子写管理（包括 theme_setting.json
 				//    里的站点/主题配置），前端保存时会显式 emit app-site-reload，
 				//    watcher 不应该再重复触发，否则会形成"保存 → watcher → 再次渲染"
 				//    的叠加。用户若手动编辑 config/*.json，需要重启 app 才能生效

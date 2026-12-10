@@ -140,3 +140,67 @@ func TestInitSite_NewThemeStillGetsInstalled(t *testing.T) {
 		t.Errorf("manifest 未记录新主题，实际记录: %v", m.Themes)
 	}
 }
+
+// 升级前的站点只有 config/config.json：启动时要先转成 theme_setting.json，
+// 不能让默认的 theme_setting.json 抢先补上把老设置盖掉；老文件原样保留。
+func TestInitSite_MigratesLegacyThemeConfigBeforeDefaults(t *testing.T) {
+	appDir := t.TempDir()
+	assets := newAssetsWithTheme(map[string]string{
+		"config/theme_setting.json": `{"sharedConfig":{"themeName":"simple","siteName":"默认站名"},"themeCustomConfigs":{}}`,
+	})
+	legacy := `{"themeName":"fly","siteName":"老站点","customConfig":{"skin":"dark"}}`
+	legacyPath := filepath.Join(appDir, "config", "config.json")
+	if err := os.MkdirAll(filepath.Dir(legacyPath), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacyPath, []byte(legacy), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := NewScaffoldService(assets).InitSite(appDir); err != nil {
+		t.Fatalf("InitSite 失败: %v", err)
+	}
+
+	var got struct {
+		SharedConfig       map[string]interface{}            `json:"sharedConfig"`
+		ThemeCustomConfigs map[string]map[string]interface{} `json:"themeCustomConfigs"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(appDir, "config", "theme_setting.json"))), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.SharedConfig["siteName"] != "老站点" || got.SharedConfig["themeName"] != "fly" || got.ThemeCustomConfigs["fly"]["skin"] != "dark" {
+		t.Fatalf("应从老文件迁移而不是用默认文件，实际 %+v", got)
+	}
+	if readFile(t, legacyPath) != legacy {
+		t.Fatal("升级前的 config.json 不应被改动")
+	}
+
+	// 再次启动：已有新文件，不再迁移也不被默认文件覆盖
+	if err := os.WriteFile(legacyPath, []byte(`{"themeName":"notes","siteName":"旧版本后来改的"}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewScaffoldService(assets).InitSite(appDir); err != nil {
+		t.Fatal(err)
+	}
+	_ = json.Unmarshal([]byte(readFile(t, filepath.Join(appDir, "config", "theme_setting.json"))), &got)
+	if got.SharedConfig["siteName"] != "老站点" {
+		t.Fatalf("已有 theme_setting.json 时不应再从老文件迁移，实际 %v", got.SharedConfig)
+	}
+}
+
+// 全新站点没有老文件：直接用默认的 theme_setting.json，也不会生成 config.json。
+func TestInitSite_NewSiteGetsDefaultThemeSetting(t *testing.T) {
+	appDir := t.TempDir()
+	assets := newAssetsWithTheme(map[string]string{
+		"config/theme_setting.json": `{"sharedConfig":{"themeName":"simple"},"themeCustomConfigs":{}}`,
+	})
+	if err := NewScaffoldService(assets).InitSite(appDir); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, filepath.Join(appDir, "config", "theme_setting.json")); got != `{"sharedConfig":{"themeName":"simple"},"themeCustomConfigs":{}}` {
+		t.Fatalf("新站点应使用默认主题设置，实际 %s", got)
+	}
+	if _, err := os.Stat(filepath.Join(appDir, "config", "config.json")); !os.IsNotExist(err) {
+		t.Fatalf("新站点不应生成 config.json，err=%v", err)
+	}
+}
