@@ -267,7 +267,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useSiteStore } from '@/stores/site'
 import { toast } from '@/helpers/toast'
-import urlJoin from 'url-join'
+import { postUrl } from '@/helpers/postUrl'
 import SourceEditor from '@/components/editor/SourceEditor.vue'
 import FooterBox from '@/components/FooterBox/index.vue'
 import ColorCard from '@/components/ColorCard/index.vue'
@@ -321,12 +321,7 @@ const postsWithLink = computed(() => {
   const list = siteStore.site.posts.map((post: any) => {
     return {
       ...post,
-      link: urlJoin(
-        siteStore.currentDomain || '',
-        siteStore.site.themeConfig?.postPath || '',
-        post.fileName || '',
-        '/'
-      ),
+      link: postUrl(siteStore.currentDomain || '', siteStore.site.themeConfig?.postPath, post.fileName || ''),
     }
   }).filter((post: any) => post.data && post.data.published)
 

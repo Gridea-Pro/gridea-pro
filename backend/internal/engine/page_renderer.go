@@ -29,6 +29,10 @@ type PageRenderer struct {
 	// 推荐阅读：每次构建前由 SetRelatedPosts 整体替换，渲染文章时只读
 	related map[string][]template.SimplePostView
 
+	// 精简模式下因网址冲突不渲染的文章与标签，由 PrepareRootPaths 在每次构建前整体替换，渲染时只读
+	skipPosts map[string]bool
+	skipTags  map[string]bool
+
 	// 面向用户的渲染警告。渲染子任务之间是并发的，累积时需要加锁。
 	warnMu   sync.Mutex
 	warnings []string
@@ -369,9 +373,6 @@ func (r *PageRenderer) RenderPost(ctx context.Context, buildDir string, post dom
 
 	// 创建目录
 	postPath := baseData.ThemeConfig.PostPath
-	if postPath == "" {
-		postPath = DefaultPostPath
-	}
 	postDir := filepath.Join(buildDir, postPath, post.FileName)
 	if err := os.MkdirAll(postDir, 0755); err != nil {
 		return err
@@ -388,13 +389,21 @@ func (r *PageRenderer) RenderPost(ctx context.Context, buildDir string, post dom
 	}
 
 	// 后处理：SEO 注入 + CDN URL 重写
-	postURL := "/" + postPath + "/" + post.FileName + "/"
+	postURL := sectionURL(postPath, post.FileName)
 	html = r.postProcess(html, "post", postURL, &postData.Post, "")
 
 	buf.WriteString(html)
 	indexPath := filepath.Join(postDir, FileIndexHTML)
 	if err := r.manifest.WriteFile(indexPath, buf.Bytes(), 0644); err != nil {
 		return err
+	}
+
+	// 精简模式：旧网址 /post/xxx/ 跳到新网址。名为 page 的文章跳过，/post/page/ 是博客列表的分页目录。
+	if postPath == "" && post.FileName != "page" {
+		oldDir := filepath.Join(buildDir, DefaultPostPath, post.FileName)
+		if err := r.writeRedirect(oldDir, postURL, baseData.ThemeConfig.Domain); err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -409,10 +418,7 @@ func (r *PageRenderer) RenderBlog(ctx context.Context, buildDir string, data *te
 		return nil
 	}
 
-	postPath := data.ThemeConfig.PostPath
-	if postPath == "" {
-		postPath = DefaultPostPath
-	}
+	postPath := blogListPath(data.ThemeConfig.PostPath)
 
 	listPosts := getVisiblePosts(data.Posts)
 
@@ -479,9 +485,6 @@ func (r *PageRenderer) RenderTags(ctx context.Context, buildDir string, data *te
 // RenderTagPages 渲染每个标签的文章列表页（支持分页）
 func (r *PageRenderer) RenderTagPages(ctx context.Context, buildDir string, data *template.TemplateData, config domain.ThemeConfig) error {
 	tagPath := config.TagPath
-	if tagPath == "" {
-		tagPath = DefaultTagPath
-	}
 
 	size := pageSize(data.ThemeConfig.PostPageSize, 10)
 
@@ -490,6 +493,9 @@ func (r *PageRenderer) RenderTagPages(ctx context.Context, buildDir string, data
 
 	for _, tag := range data.Tags {
 		tg := tag
+		if r.skipTags[tg.Slug] {
+			continue
+		}
 		g.Go(func() error {
 			select {
 			case <-tagCtx.Done():
@@ -519,9 +525,10 @@ func (r *PageRenderer) RenderTagPages(ctx context.Context, buildDir string, data
 			tagBaseData.SiteTitle = tg.Name + " | " + data.ThemeConfig.SiteName
 
 			tagDir := filepath.Join(buildDir, tagPath, tg.Slug)
+			tagURL := sectionURL(tagPath, tg.Slug)
 			err := r.renderPaginated(tagCtx, paginatedRenderConfig{
 				templateName: "tag",
-				baseURL:      "/" + tagPath + "/" + tg.Slug + "/",
+				baseURL:      tagURL,
 				firstPageDir: tagDir,
 				pageBaseDir:  tagDir,
 				pageSize:     size,
@@ -531,6 +538,14 @@ func (r *PageRenderer) RenderTagPages(ctx context.Context, buildDir string, data
 			})
 			if err != nil {
 				r.logger.Error(fmt.Sprintf("标签 %s 页渲染失败: %v，跳过", tg.Name, err))
+				return nil
+			}
+			// 精简模式：旧网址 /tag/xxx/ 跳到新网址
+			if tagPath == "" {
+				oldDir := filepath.Join(buildDir, DefaultTagPath, tg.Slug)
+				if err := r.writeRedirect(oldDir, tagURL, data.ThemeConfig.Domain); err != nil {
+					r.logger.Error(fmt.Sprintf("标签 %s 旧网址跳转页写入失败: %v", tg.Name, err))
+				}
 			}
 			return nil
 		})

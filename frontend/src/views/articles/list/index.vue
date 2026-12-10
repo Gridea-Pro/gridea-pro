@@ -75,6 +75,7 @@ import { useArticleList } from './composables/useArticleList'
 import { useSelection } from './composables/useSelection'
 
 import type { IPost } from '@/interfaces/post'
+import { postUrl } from '@/helpers/postUrl'
 
 defineEmits<{
     newArticle: []
@@ -109,7 +110,7 @@ const previewPost = async (post: IPost) => {
     const { postPath } = siteStore.themeConfig
     try {
         const serverUrl = await GetPreviewURL()
-        const url = `${serverUrl}/${postPath}/${post.fileName}/`
+        const url = postUrl(serverUrl, postPath, post.fileName)
         BrowserOpenURL(url)
     } catch (e) {
         console.error(e)

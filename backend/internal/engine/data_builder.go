@@ -192,11 +192,6 @@ func (b *TemplateDataBuilder) Build(ctx context.Context, posts []domain.Post, co
 			tagCountMap[t.Name]++
 		}
 	}
-	tagPath := config.TagPath
-	if tagPath == "" {
-		tagPath = DefaultTagPath
-	}
-
 	// 从 tagRepo 获取标签列表（保持用户添加顺序），再用文章计数补充 count
 	var allTags []template.TagView
 	if b.tagRepo != nil {
@@ -208,7 +203,7 @@ func (b *TemplateDataBuilder) Build(ctx context.Context, posts []domain.Post, co
 					allTags = append(allTags, template.TagView{
 						Name:  rt.Name,
 						Slug:  rt.Slug,
-						Link:  "/" + tagPath + "/" + rt.Slug + "/",
+						Link:  sectionURL(config.TagPath, rt.Slug),
 						Count: count,
 					})
 					delete(tagCountMap, rt.Name)
@@ -227,7 +222,7 @@ func (b *TemplateDataBuilder) Build(ctx context.Context, posts []domain.Post, co
 		allTags = append(allTags, template.TagView{
 			Name:  name,
 			Slug:  s,
-			Link:  "/" + tagPath + "/" + s + "/",
+			Link:  sectionURL(config.TagPath, s),
 			Count: count,
 		})
 	}
@@ -468,20 +463,10 @@ func (b *TemplateDataBuilder) ConvertPost(post domain.Post, config domain.ThemeC
 
 // convertPost 将 domain.Post 转换为 template.PostView
 func (b *TemplateDataBuilder) convertPost(post domain.Post, config domain.ThemeConfig, categoryByID map[string]domain.Category, categoryByName map[string]domain.Category, tagByID map[string]domain.Tag, tagByName map[string]domain.Tag) template.PostView {
-	postPath := config.PostPath
-	if postPath == "" {
-		postPath = DefaultPostPath
-	}
-
-	// 生成链接
-	link := "/" + postPath + "/" + post.FileName + "/"
+	link := sectionURL(config.PostPath, post.FileName)
 
 	// 转换标签：优先走 TagIDs（与 Category 对齐），未命中 / 老文章回退到 Name 反查。
 	// 这样同名但不同 ID 的标签也能被正确解析到各自的 Slug，不受 map 覆盖影响。
-	tagLinkPath := config.TagPath
-	if tagLinkPath == "" {
-		tagLinkPath = DefaultTagPath
-	}
 	var tags []template.TagView
 	var tagNames []string
 	if len(post.TagIDs) > 0 && tagByID != nil {
@@ -490,7 +475,7 @@ func (b *TemplateDataBuilder) convertPost(post domain.Post, config domain.ThemeC
 				tags = append(tags, template.TagView{
 					Name: t.Name,
 					Slug: t.Slug,
-					Link: "/" + tagLinkPath + "/" + t.Slug + "/",
+					Link: sectionURL(config.TagPath, t.Slug),
 				})
 				tagNames = append(tagNames, t.Name)
 			}
@@ -518,7 +503,7 @@ func (b *TemplateDataBuilder) convertPost(post domain.Post, config domain.ThemeC
 			tags = append(tags, template.TagView{
 				Name: tag,
 				Slug: tagSlug,
-				Link: "/" + tagLinkPath + "/" + tagSlug + "/",
+				Link: sectionURL(config.TagPath, tagSlug),
 			})
 			tagNames = append(tagNames, tag)
 		}

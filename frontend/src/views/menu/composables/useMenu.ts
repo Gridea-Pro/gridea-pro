@@ -2,6 +2,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSiteStore } from '@/stores/site'
 import urlJoin from 'url-join'
+import { postUrl } from '@/helpers/postUrl'
 import { MenuTypes } from '@/helpers/enums'
 import type { IMenu } from '@/interfaces/menu'
 import type { IPost } from '@/interfaces/post'
@@ -50,7 +51,7 @@ export function useMenu() {
         const posts = siteStore.posts.map((item: IPost) => {
             return {
                 text: `📄 ${item.title}`,
-                value: urlJoin(domain, themeConfig.postPath || 'post', item.fileName || ''),
+                value: postUrl(domain, themeConfig.postPath, item.fileName || ''),
             }
         })
         return [

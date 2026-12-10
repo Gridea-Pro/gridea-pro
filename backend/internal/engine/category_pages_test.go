@@ -69,6 +69,8 @@ func categoryTestData(themeName string) *template.TemplateData {
 			SiteName:     "Test Site",
 			PostPageSize: 10,
 			ThemeName:    themeName,
+			PostPath:     DefaultPostPath,
+			TagPath:      DefaultTagPath,
 		},
 		// 内置主题的 head 片段会读 site.customConfig.*，缺了它 EJS 会直接抛错
 		Site: template.SiteView{
