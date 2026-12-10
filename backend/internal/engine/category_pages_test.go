@@ -83,7 +83,6 @@ func categoryTestData(themeName string) *template.TemplateData {
 }
 
 // builtinThemesWithCategoryTemplates 是随包分发、应当自带分类模板的主题。
-// claudo-theme 不在列：它只有 links.html，连 index/post/tag 都没有。
 var builtinThemesWithCategoryTemplates = []string{
 	"simple", "notes", "fly", "amore",
 	"amore-jinja2", "inotes", "letters-theme", "flavor-theme",
