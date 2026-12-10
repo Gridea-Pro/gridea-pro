@@ -2,7 +2,6 @@
  * 编辑器交互辅助 Composable（TipTap 版）
  *
  * 职责：
- * - 插入图片（OS 文件对话框 + Wails facade 上传 + TiptapEditor 插入）
  * - 插入更多分隔符 (<!-- more -->)
  * - Emoji 插入
  * - Markdown 预览 (markdown-it 渲染)
@@ -14,12 +13,7 @@
 import { ref } from 'vue'
 import markdown from '@/helpers/markdown'
 import ga from '@/helpers/analytics'
-import { toast } from '@/helpers/toast'
 import { BrowserOpenURL } from '@/wailsjs/runtime'
-import { UploadImagesFromFrontend } from '@/wailsjs/go/facade/PostFacade'
-import { OpenImageDialog } from '@/wailsjs/go/app/App'
-import { UploadImage, GetSetting } from '@/wailsjs/go/facade/ImageHostingFacade'
-import { domain } from '@/wailsjs/go/models'
 
 /** TiptapEditor 暴露给父级的命令式 API（见 components/editor/index.vue defineExpose） */
 export interface TiptapEditorExposed {
@@ -37,21 +31,6 @@ export function useEditorHelper() {
 
   const previewVisible = ref(false)
   const entering = ref(false)
-
-  // ── 插入图片（选择文件） ───────────────────────────────
-  const insertImage = async () => {
-    ga('Post', 'Post - click-insert-image', '')
-    try {
-      const filePath = await OpenImageDialog()
-      if (!filePath) return
-      const name = filePath.split('/').pop() || filePath.split('\\').pop() || 'image'
-      const paths = await UploadImagesFromFrontend([new domain.UploadedFile({ name, path: filePath })])
-      paths.forEach((p) => tiptapEditor.value?.insertImageByPath(p))
-    } catch (e) {
-      console.error(e)
-      toast.error('上传图片失败')
-    }
-  }
 
   // ── 插入更多分隔符 ────────────────────────────────────
   const insertMore = () => {
@@ -104,7 +83,6 @@ export function useEditorHelper() {
     previewHtml,
     previewVisible,
     entering,
-    insertImage,
     insertMore,
     handleEmojiSelect,
     previewPost,

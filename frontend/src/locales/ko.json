@@ -714,6 +714,7 @@
   "editor": {
     "copyHtmlSuccess": "HTML 복사됨",
     "copyHtmlFailed": "HTML 복사 실패",
-    "serializeFailed": "콘텐츠 직렬화에 실패하여 마지막 정상 내용을 유지했습니다."
+    "serializeFailed": "콘텐츠 직렬화에 실패하여 마지막 정상 내용을 유지했습니다.",
+    "imageInsertFailed": "이미지 \"{name}\"을(를) 삽입하지 못했습니다: {reason}"
   }
 }

@@ -714,6 +714,7 @@
   "editor": {
     "copyHtmlSuccess": "HTML kopiert",
     "copyHtmlFailed": "HTML konnte nicht kopiert werden",
-    "serializeFailed": "Inhalt konnte nicht serialisiert werden; letzte gültige Version beibehalten."
+    "serializeFailed": "Inhalt konnte nicht serialisiert werden; letzte gültige Version beibehalten.",
+    "imageInsertFailed": "Bild „{name}\" konnte nicht eingefügt werden: {reason}"
   }
 }

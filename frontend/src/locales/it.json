@@ -714,6 +714,7 @@
   "editor": {
     "copyHtmlSuccess": "HTML copiato",
     "copyHtmlFailed": "Impossibile copiare HTML",
-    "serializeFailed": "Serializzazione del contenuto non riuscita; mantenuta l'ultima versione valida."
+    "serializeFailed": "Serializzazione del contenuto non riuscita; mantenuta l'ultima versione valida.",
+    "imageInsertFailed": "Impossibile inserire l'immagine «{name}»: {reason}"
   }
 }

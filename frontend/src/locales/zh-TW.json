@@ -714,6 +714,7 @@
   "editor": {
     "copyHtmlSuccess": "已複製 HTML",
     "copyHtmlFailed": "複製 HTML 失敗",
-    "serializeFailed": "內容序列化失敗，已保留上次正常內容，請檢查最近的編輯"
+    "serializeFailed": "內容序列化失敗，已保留上次正常內容，請檢查最近的編輯",
+    "imageInsertFailed": "圖片「{name}」插入失敗：{reason}"
   }
 }

@@ -933,6 +933,7 @@
     ],
     "copyHtmlSuccess": "已复制 HTML",
     "copyHtmlFailed": "复制 HTML 失败",
-    "serializeFailed": "内容序列化失败，已保留上次正常内容，请检查最近的编辑（如复杂表格/公式）"
+    "serializeFailed": "内容序列化失败，已保留上次正常内容，请检查最近的编辑（如复杂表格/公式）",
+    "imageInsertFailed": "图片「{name}」插入失败：{reason}"
   }
 }

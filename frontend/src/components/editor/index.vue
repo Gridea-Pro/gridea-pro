@@ -108,9 +108,8 @@ import MathPopover from './ui/MathPopover.vue'
 import type { EditorMode, SourcePaneApi } from './types'
 import { toast } from '@/helpers/toast'
 import { OpenImageDialog } from '@/wailsjs/go/app/App'
-import { UploadImagesFromFrontend, SaveImageBytesFromFrontend } from '@/wailsjs/go/facade/PostFacade'
+import { SaveEditorImageFromPath, SaveEditorImageFromBytes } from '@/wailsjs/go/facade/PostFacade'
 import { Polish, Complete, Summary } from '@/wailsjs/go/facade/AIFacade'
-import { domain } from '@/wailsjs/go/models'
 
 const props = withDefaults(defineProps<{ isPostPage?: boolean; placeholder?: string }>(), {
   isPostPage: false,
@@ -181,7 +180,7 @@ const editor = useEditor({
       const files = Array.from(event.clipboardData?.files || []).filter((f) => f.type.startsWith('image/'))
       if (files.length) {
         event.preventDefault()
-        files.forEach((f) => void insertImageBytes(f))
+        void insertImageFiles(files)
         return true
       }
       return false
@@ -191,7 +190,7 @@ const editor = useEditor({
       const files = Array.from(dt?.files || []).filter((f) => f.type.startsWith('image/'))
       if (files.length) {
         event.preventDefault()
-        files.forEach((f) => void insertImageBytes(f))
+        void insertImageFiles(files)
         return true
       }
       return false
@@ -245,9 +244,16 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
+// 编辑器的三个插图入口（工具栏 / 斜杠菜单的文件选择、粘贴、拖拽）都经后端 SaveEditorImageFrom*，
+// 存本地还是传图床由后端按设置统一决定，前端不再各自判断。
 async function uploadBytes(file: File): Promise<string> {
   const buf = new Uint8Array(await file.arrayBuffer())
-  return SaveImageBytesFromFrontend(file.name || 'image.png', bytesToBase64(buf))
+  return SaveEditorImageFromBytes(file.name || 'image.png', bytesToBase64(buf))
+}
+
+function notifyImageFailed(name: string, err: unknown) {
+  console.error('[editor] insert image failed:', name, err)
+  toast.error(t('editor.imageInsertFailed', { name, reason: String(err) }))
 }
 
 function insertImageByPath(path: string) {
@@ -271,21 +277,23 @@ async function insertImageBytes(file: File) {
     const path = await uploadBytes(file)
     insertImageByPath(path)
   } catch (err) {
-    console.error('[editor] insertImageBytes failed:', err)
-    toast.error('上传图片失败')
+    notifyImageFailed(file.name || 'image', err)
   }
 }
 
+// 多张图片逐张上传、成功一张插一张：按原顺序插入，一张失败只提示这一张，不影响其他
+async function insertImageFiles(files: File[]) {
+  for (const f of files) await insertImageBytes(f)
+}
+
 async function pickImageFromDialog() {
+  let filePath = ''
   try {
-    const filePath = await OpenImageDialog()
+    filePath = await OpenImageDialog()
     if (!filePath) return
-    const name = filePath.split('/').pop() || filePath.split('\\').pop() || 'image'
-    const paths = await UploadImagesFromFrontend([new domain.UploadedFile({ name, path: filePath })])
-    paths.forEach((p) => insertImageByPath(p))
+    insertImageByPath(await SaveEditorImageFromPath(filePath))
   } catch (err) {
-    console.error('[editor] pickImage failed:', err)
-    toast.error('上传图片失败')
+    notifyImageFailed(filePath.split(/[\\/]/).pop() || 'image', err)
   }
 }
 
