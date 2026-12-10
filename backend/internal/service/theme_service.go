@@ -35,7 +35,7 @@ func (s *ThemeService) LoadThemeConfig(ctx context.Context) (domain.ThemeConfig,
 
 // SaveThemeConfig 保存站点与主题配置（主题选择、站点信息、个性化、MCP 都走这里）。
 //
-// 这里只改公共配置。各主题的自定义设置只以磁盘为准、忽略传入值：调用方带来的往往是界面缓存里的旧副本，
+// 这里只改共用配置。各主题的自定义设置只以磁盘为准、忽略传入值：调用方带来的往往是界面缓存里的旧副本，
 // 照单全收会把过期或别的站点的设置写回来（#146）。自定义设置只由 SaveThemeCustomConfig 修改；
 // 换主题时只切换「当前主题」，各主题的设置原地不动，新主题第一次使用时按 switchThemeSettings 预填。
 func (s *ThemeService) SaveThemeConfig(ctx context.Context, config domain.ThemeConfig) error {
