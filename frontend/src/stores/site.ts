@@ -208,8 +208,9 @@ export const useSiteStore = defineStore('site', () => {
           postPageSize: siteData.themeConfig?.postPageSize || DEFAULT_POST_PAGE_SIZE,
           archivesPageSize: siteData.themeConfig?.archivesPageSize || DEFAULT_ARCHIVES_PAGE_SIZE,
           feedCount: siteData.themeConfig?.feedCount || DEFAULT_FEED_COUNT,
-          postPath: siteData.themeConfig?.postPath || DEFAULT_POST_PATH,
-          tagPath: siteData.themeConfig?.tagPath || DEFAULT_TAG_PATH,
+          // 空串是「精简」模式，必须保留；只有缺这一项时才用默认值
+          postPath: siteData.themeConfig?.postPath ?? DEFAULT_POST_PATH,
+          tagPath: siteData.themeConfig?.tagPath ?? DEFAULT_TAG_PATH,
           tagsPath: siteData.themeConfig?.tagsPath || DEFAULT_TAGS_PATH,
           categoryPath: siteData.themeConfig?.categoryPath || DEFAULT_CATEGORY_PATH,
           categoriesPath: siteData.themeConfig?.categoriesPath || DEFAULT_CATEGORIES_PATH,

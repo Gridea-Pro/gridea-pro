@@ -303,6 +303,7 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 		return fmt.Errorf("构建模板数据失败: %w", err)
 	}
 	templateData.ThemePages = s.pageRenderer.ThemePageSlugs(templateData.ThemeConfig)
+	s.pageRenderer.PrepareRootPaths(templateData)
 
 	// 4. 初始化 HTML 后处理器（SEO + CDN + PWA）
 	var postProcessor *HtmlPostProcessor
@@ -378,7 +379,7 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 	s.pageRenderer.SetRelatedPosts(computeRelatedPosts(templateData.Posts))
 
 	for _, post := range posts {
-		if !post.Published {
+		if !post.Published || s.pageRenderer.SkipPost(post.FileName) {
 			continue
 		}
 		p := post

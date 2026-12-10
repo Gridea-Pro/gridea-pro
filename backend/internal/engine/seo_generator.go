@@ -276,10 +276,7 @@ func (g *SeoGenerator) RenderSitemap(buildDir string, data *template.TemplateDat
 	}
 
 	// 3. 博客列表页
-	postPath := data.ThemeConfig.PostPath
-	if postPath == "" {
-		postPath = DefaultPostPath
-	}
+	postPath := blogListPath(data.ThemeConfig.PostPath)
 	urlset.Urls = append(urlset.Urls, sitemapURL{
 		Loc:        safeUrl(domainUrl + "/" + postPath + "/"),
 		LastMod:    nowDate,

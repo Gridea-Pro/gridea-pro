@@ -1,5 +1,7 @@
 package engine
 
+import "gridea-pro/backend/internal/domain"
+
 const (
 	// Directories
 	DirOutput     = "output"
@@ -21,8 +23,8 @@ const (
 
 	// Defaults
 	DefaultTheme          = "simple"
-	DefaultPostPath       = "post"
-	DefaultTagPath        = "tag"
+	DefaultPostPath       = domain.DefaultPostPath
+	DefaultTagPath        = domain.DefaultTagPath
 	DefaultTagsPath       = "tags"
 	DefaultArchivesPath   = "archives"
 	DefaultCategoryPath   = "category"

@@ -94,22 +94,6 @@
       </div>
 
       <div class="grid grid-cols-[180px_1fr] items-start gap-4">
-        <label class="text-sm font-medium text-right text-muted-foreground pt-2">{{ $t('category.urlPath') }}</label>
-        <div class="w-full max-w-sm">
-          <Select v-model="categoryPathSelectValue">
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="category" title="example.com/category/xxx">{{ $t('settings.theme.default') }}</SelectItem>
-              <SelectItem value="__empty__" title="example.com/xxx">{{ $t('article.concise') }}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-
-      <div class="grid grid-cols-[180px_1fr] items-start gap-4">
         <label class="text-sm font-medium text-right text-muted-foreground pt-2">{{ $t('settings.basic.dateFormat')
           }}</label>
         <div class="w-full max-w-sm">
@@ -284,12 +268,6 @@ const tagPathSelectValue = computed({
   },
 })
 
-const categoryPathSelectValue = computed({
-  get: () => (form.categoryPath === '' ? '__empty__' : String(form.categoryPath || '')),
-  set: (val: string) => {
-    form.categoryPath = val === '__empty__' ? '' : val
-  },
-})
 
 const urlFormats = UrlFormats
 
@@ -336,8 +314,9 @@ onMounted(async () => {
   form.feedEnabled = typeof config.feedEnabled === 'boolean' ? config.feedEnabled : true
   form.feedFullText = config.feedFullText
   form.feedCount = config.feedCount || DEFAULT_FEED_COUNT
-  form.postPath = config.postPath || DEFAULT_POST_PATH
-  form.tagPath = config.tagPath || DEFAULT_TAG_PATH
+  // 空串是「精简」模式，用 ?? 而不是 ||，否则选了精简再打开会显示成默认、一保存就被改回去
+  form.postPath = config.postPath ?? DEFAULT_POST_PATH
+  form.tagPath = config.tagPath ?? DEFAULT_TAG_PATH
   form.categoryPath = config.categoryPath || DEFAULT_CATEGORY_PATH
   form.katexEnabled = typeof config.katexEnabled === 'boolean' ? config.katexEnabled : true
 
