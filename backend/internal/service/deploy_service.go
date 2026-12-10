@@ -212,6 +212,12 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 			provider = deploy.NewGitProvider()
 		}
 
+		if err := deploy.PrepareCNAME(s.appDir, outputDir, &platformSetting, logger); err != nil {
+			errMsg := fmt.Sprintf("%s: %v", platform, err)
+			s.log(ctx, fmt.Sprintf("❌ %s 部署失败: %v", platform, err))
+			deployErrors = append(deployErrors, errMsg)
+			continue
+		}
 		if err := provider.Deploy(ctx, outputDir, &platformSetting, logger); err != nil {
 			errMsg := fmt.Sprintf("%s: %v", platform, err)
 			s.log(ctx, fmt.Sprintf("❌ %s 部署失败: %v", platform, err))
