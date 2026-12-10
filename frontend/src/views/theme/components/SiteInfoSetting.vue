@@ -135,9 +135,12 @@ import { EventsEmit, EventsOnce } from '@/wailsjs/runtime'
 import { SaveFavicon, SaveAvatar } from '@/wailsjs/go/facade/SettingFacade'
 import { SaveThemeConfigFromFrontend } from '@/wailsjs/go/facade/ThemeFacade'
 import { domain } from '@/wailsjs/go/models'
+import { saveErrorMessage } from '@/helpers/error-i18n'
 
 const { t } = useI18n()
 const siteStore = useSiteStore()
+// 表单所属的站点，保存时交给后端核对，防止切站后用旧表单覆盖当前站点
+const formSiteDir = siteStore.site.appDir
 
 // Favicon & Avatar Logic
 const faviconPath = ref('')
@@ -203,13 +206,13 @@ const saveTheme = async () => {
   })
 
   try {
-    await SaveThemeConfigFromFrontend(fullConfig)
+    await SaveThemeConfigFromFrontend(fullConfig, formSiteDir)
     toast.success(t('settings.theme.configSaved'))
     ga('Theme', 'SiteInfo - save', form.siteName)
     EventsEmit('app-site-reload')
   } catch (e) {
     console.error(e)
-    toast.error(t('settings.theme.saveFailed'))
+    toast.error(saveErrorMessage(e, t))
   }
 }
 

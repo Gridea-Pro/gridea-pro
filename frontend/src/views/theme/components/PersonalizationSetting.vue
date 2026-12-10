@@ -202,12 +202,15 @@ import {
 import ga from '@/helpers/analytics'
 import { domain } from '@/wailsjs/go/models'
 import { EventsEmit, EventsOnce, BrowserOpenURL } from '@/wailsjs/runtime'
+import { saveErrorMessage } from '@/helpers/error-i18n'
 import { SaveThemeConfigFromFrontend } from '@/wailsjs/go/facade/ThemeFacade'
 import { GetImageOptimizeSetting, SaveImageOptimizeSettingFromFrontend } from '@/wailsjs/go/facade/ImageOptimizeSettingFacade'
 
 const { t } = useI18n()
 const router = useRouter()
 const siteStore = useSiteStore()
+// 表单所属的站点，保存时交给后端核对，防止切站后用旧表单覆盖当前站点
+const formSiteDir = siteStore.site.appDir
 
 const form = reactive({
   themeName: '',
@@ -281,7 +284,7 @@ const saveTheme = async () => {
   })
 
   try {
-    await SaveThemeConfigFromFrontend(themeConfig)
+    await SaveThemeConfigFromFrontend(themeConfig, formSiteDir)
 
     // 保存 WebP 转换设置
     await SaveImageOptimizeSettingFromFrontend(
@@ -298,7 +301,7 @@ const saveTheme = async () => {
     EventsEmit('app-site-reload')
   } catch (e) {
     console.error('保存主题失败:', e)
-    toast.error(t('settings.theme.saveFailed'))
+    toast.error(saveErrorMessage(e, t))
   }
 }
 

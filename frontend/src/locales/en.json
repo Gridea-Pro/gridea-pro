@@ -720,6 +720,9 @@
       "copyDiagnostics": "Copy diagnostics",
       "copied": "Copied",
       "details": "Details"
+    },
+    "theme": {
+      "staleForm": "The site or theme has changed since this page was opened. Reopen the settings and save again."
     }
   },
   "editor": {

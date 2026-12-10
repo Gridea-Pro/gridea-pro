@@ -709,6 +709,9 @@
     },
     "render": {
       "failed": "Error de renderizado"
+    },
+    "theme": {
+      "staleForm": "El sitio o el tema ha cambiado desde que se abrió esta página. Vuelve a abrir la configuración y guarda de nuevo."
     }
   },
   "editor": {

@@ -717,6 +717,9 @@
       "copyDiagnostics": "复制诊断信息",
       "copied": "已复制",
       "details": "详情"
+    },
+    "theme": {
+      "staleForm": "站点或主题已切换，此页内容已过期，请重新打开设置后再保存"
     }
   },
   "editor": {

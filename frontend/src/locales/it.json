@@ -709,6 +709,9 @@
     },
     "render": {
       "failed": "Rendering fallito"
+    },
+    "theme": {
+      "staleForm": "Il sito o il tema è cambiato dall’apertura di questa pagina. Riapri le impostazioni e salva di nuovo."
     }
   },
   "editor": {

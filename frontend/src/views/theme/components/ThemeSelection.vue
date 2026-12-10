@@ -252,7 +252,7 @@ const useTheme = async (theme: any) => {
   })
 
   try {
-    await SaveThemeConfigFromFrontend(form)
+    await SaveThemeConfigFromFrontend(form, siteStore.site.appDir)
     toast.success(t('settings.theme.configSaved'))
     EventsEmit('app-site-reload')
   } catch (e) {
