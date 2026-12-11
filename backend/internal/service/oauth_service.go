@@ -4,8 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"fmt"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -423,15 +423,18 @@ func (s *OAuthService) refreshIfExpiring(providerID string) {
 		slog.Warn("授权令牌续期失败", "platform", providerID, "error", err)
 		return
 	}
-	if err := s.credService.Set(providerID+":"+primaryCredField(providerID), tr.AccessToken); err != nil {
-		slog.Warn("保存续期后的令牌失败", "platform", providerID, "error", err)
-		return
-	}
+	// 先存轮换后的刷新令牌：旧的在平台侧已作废，丢了它只能让用户重新授权
 	if tr.RefreshToken != "" {
-		_ = s.credService.Set(refreshKey, tr.RefreshToken)
+		if err := s.credService.Set(refreshKey, tr.RefreshToken); err != nil {
+			slog.Warn("保存续期后的刷新令牌失败", "platform", providerID, "error", err)
+		}
 	} else {
 		// 平台没轮换就沿用旧刷新令牌
 		tr.RefreshToken = rt
+	}
+	if err := s.credService.Set(providerID+":"+primaryCredField(providerID), tr.AccessToken); err != nil {
+		slog.Warn("保存续期后的令牌失败", "platform", providerID, "error", err)
+		return
 	}
 	meta.TokenExpiresAt = tokenExpiresAt(tr)
 	_ = s.configMgr.SavePlatformMeta(providerID, meta)

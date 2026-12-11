@@ -313,12 +313,18 @@ func edgeonePagesCall(ctx context.Context, client *http.Client, base, token stri
 	var env struct {
 		Code    json.RawMessage `json:"Code"`
 		Message string          `json:"Message"`
-		Data    struct {
-			Response json.RawMessage `json:"Response"`
-		} `json:"Data"`
+		Data    json.RawMessage `json:"Data"`
 	}
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return fmt.Errorf("平台返回了无法识别的内容（HTTP %d）", resp.StatusCode)
+	}
+	// 多数接口把结果包在 Data.Response 里，DescribeUserInfo 等直接放在 Data
+	var wrapped struct {
+		Response json.RawMessage `json:"Response"`
+	}
+	result := env.Data
+	if json.Unmarshal(env.Data, &wrapped) == nil && len(wrapped.Response) > 0 {
+		result = wrapped.Response
 	}
 	if code := strings.Trim(string(env.Code), `"`); code != "" && code != "0" {
 		return &edgeoneLoginAPIError{Code: code, Message: env.Message}
@@ -329,15 +335,15 @@ func edgeonePagesCall(ctx context.Context, client *http.Client, base, token stri
 			Message string `json:"Message"`
 		} `json:"Error"`
 	}
-	_ = json.Unmarshal(env.Data.Response, &respErr)
+	_ = json.Unmarshal(result, &respErr)
 	if respErr.Error != nil {
 		return &edgeoneLoginAPIError{Code: respErr.Error.Code, Message: respErr.Error.Message}
 	}
 	if resp.StatusCode >= 400 {
 		return fmt.Errorf("平台返回 HTTP %d", resp.StatusCode)
 	}
-	if out == nil || len(env.Data.Response) == 0 {
+	if out == nil || len(result) == 0 {
 		return nil
 	}
-	return json.Unmarshal(env.Data.Response, out)
+	return json.Unmarshal(result, out)
 }

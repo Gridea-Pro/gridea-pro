@@ -18,6 +18,9 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
+// emitEvent 通知前端；测试里替换掉，避免依赖 Wails 运行时
+var emitEvent = runtime.EventsEmit
+
 // startEdgeOneLogin 走腾讯云浏览器登录拿 EdgeOne Pages 发布令牌，流程说明见 oauth/edgeone_login.go。
 // 成功、失败与 OAuth 平台一样通过 oauth:success / oauth:error 事件通知前端。
 func (s *OAuthService) startEdgeOneLogin(ctx context.Context, lang string) error {
@@ -34,12 +37,13 @@ func (s *OAuthService) startEdgeOneLogin(ctx context.Context, lang string) error
 	site := oauth.EdgeOneSiteForLang(lang)
 
 	h := &edgeoneLoginHandler{
-		svc:   s,
-		ctx:   ctx,
-		lang:  lang,
-		site:  site,
-		port:  port,
-		state: state,
+		svc:      s,
+		ctx:      ctx,
+		lang:     lang,
+		site:     site,
+		port:     port,
+		state:    state,
+		exchange: oauth.ExchangeEdgeOneToken,
 	}
 	server := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	h.server = server
@@ -72,6 +76,8 @@ type edgeoneLoginHandler struct {
 	site   string
 	port   int
 	state  string
+	// exchange 临时令牌换发布令牌，测试里替换成假实现
+	exchange func(ctx context.Context, client *http.Client, site, tempToken string) (oauth.EdgeOneCredential, error)
 
 	mu   sync.Mutex
 	done bool
@@ -164,29 +170,31 @@ func (h *edgeoneLoginHandler) complete(cb oauth.EdgeOneCallback) error {
 	defer func() {
 		go func() {
 			time.Sleep(3 * time.Second)
-			h.server.Close()
+			if h.server != nil {
+				h.server.Close()
+			}
 		}()
 	}()
 
 	site := oauth.NormalizeEdgeOneSite(cb.Region, h.site)
 	ctx, cancel := context.WithTimeout(h.ctx, 60*time.Second)
 	defer cancel()
-	cred, err := oauth.ExchangeEdgeOneToken(ctx, newHTTPClient(h.svc.currentProxyURL()), site, cb.Token)
+	cred, err := h.exchange(ctx, newHTTPClient(h.svc.currentProxyURL()), site, cb.Token)
 	if err != nil {
 		slog.Warn("EdgeOne 登录换取发布令牌失败", "error", err)
-		runtime.EventsEmit(h.ctx, "oauth:error", map[string]string{"provider": oauth.EdgeOneProviderID, "error": err.Error()})
+		emitEvent(h.ctx, "oauth:error", map[string]string{"provider": oauth.EdgeOneProviderID, "error": err.Error()})
 		return err
 	}
 	if err := h.svc.credService.Set(oauth.EdgeOneProviderID+":"+primaryCredField(oauth.EdgeOneProviderID), cred.Token); err != nil {
 		msg := "存储凭证失败: " + err.Error()
-		runtime.EventsEmit(h.ctx, "oauth:error", map[string]string{"provider": oauth.EdgeOneProviderID, "error": msg})
+		emitEvent(h.ctx, "oauth:error", map[string]string{"provider": oauth.EdgeOneProviderID, "error": msg})
 		return fmt.Errorf("%s", msg)
 	}
 	_ = h.svc.configMgr.SavePlatformMeta(oauth.EdgeOneProviderID, config.PlatformMeta{
 		ConnectedVia: "oauth",
 		Username:     cred.ZoneName,
 	})
-	runtime.EventsEmit(h.ctx, "oauth:success", map[string]any{
+	emitEvent(h.ctx, "oauth:success", map[string]any{
 		"provider":    oauth.EdgeOneProviderID,
 		"username":    cred.ZoneName,
 		"avatarUrl":   "",
