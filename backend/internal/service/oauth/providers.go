@@ -1,6 +1,9 @@
 package oauth
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -19,9 +22,12 @@ type UserInfo struct {
 
 // TokenResponse Token 交换响应
 type TokenResponse struct {
-	AccessToken string `json:"access_token"`
-	TokenType   string `json:"token_type"`
-	Scope       string `json:"scope"`
+	AccessToken  string `json:"access_token"`
+	TokenType    string `json:"token_type"`
+	Scope        string `json:"scope"`
+	RefreshToken string `json:"refresh_token"`
+	// ExpiresIn 访问令牌有效秒数；0 表示平台没给（GitHub 等长期令牌）
+	ExpiresIn int64 `json:"expires_in"`
 }
 
 // Provider OAuth 提供商配置
@@ -48,10 +54,28 @@ type Provider struct {
 	// CustomBuildAuthURL 某些平台（如 Vercel Integration）的授权 URL 格式与标准 OAuth 不同，
 	// 如设置则使用此函数构建授权 URL
 	CustomBuildAuthURL func(p *Provider, redirectURI, state string) string
+	// PKCE 桌面应用无法保管 client secret，用 PKCE（S256）代替；此时 ClientSecret 留空
+	PKCE bool
+	// RevokeURL 断开连接时通知平台作废令牌（RFC 7009）；留空表示平台不支持，只删本地凭证
+	RevokeURL string
 }
 
-// BuildAuthURL 构建授权 URL
-func (p *Provider) BuildAuthURL(redirectURI, state string) string {
+// NewPKCEVerifier 生成一次授权用的 code_verifier（43 位 base64url）
+func NewPKCEVerifier() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+
+func pkceChallenge(verifier string) string {
+	sum := sha256.Sum256([]byte(verifier))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+// BuildAuthURL 构建授权 URL。codeVerifier 仅 PKCE 平台使用，其余传空串。
+func (p *Provider) BuildAuthURL(redirectURI, state, codeVerifier string) string {
 	if p.CustomBuildAuthURL != nil {
 		return p.CustomBuildAuthURL(p, redirectURI, state)
 	}
@@ -64,18 +88,63 @@ func (p *Provider) BuildAuthURL(redirectURI, state string) string {
 	if len(p.Scopes) > 0 {
 		params.Set("scope", strings.Join(p.Scopes, " "))
 	}
+	if p.PKCE {
+		params.Set("code_challenge", pkceChallenge(codeVerifier))
+		params.Set("code_challenge_method", "S256")
+	}
 	return p.AuthURL + "?" + params.Encode()
 }
 
-// ExchangeCode 用 code 换取 access_token
-func (p *Provider) ExchangeCode(client *http.Client, code, redirectURI string) (TokenResponse, error) {
+// ExchangeCode 用 code 换取 access_token。codeVerifier 仅 PKCE 平台使用。
+func (p *Provider) ExchangeCode(client *http.Client, code, redirectURI, codeVerifier string) (TokenResponse, error) {
+	data := url.Values{
+		"client_id":    {p.ClientID},
+		"code":         {code},
+		"redirect_uri": {redirectURI},
+		"grant_type":   {"authorization_code"},
+	}
+	if p.PKCE {
+		data.Set("code_verifier", codeVerifier)
+	} else {
+		data.Set("client_secret", p.ClientSecret)
+	}
+	return p.postToken(client, data)
+}
+
+// Refresh 用刷新令牌换新的访问令牌。平台会轮换刷新令牌，调用方必须保存返回的新值。
+func (p *Provider) Refresh(client *http.Client, refreshToken string) (TokenResponse, error) {
 	data := url.Values{
 		"client_id":     {p.ClientID},
-		"client_secret": {p.ClientSecret},
-		"code":          {code},
-		"redirect_uri":  {redirectURI},
-		"grant_type":    {"authorization_code"},
+		"grant_type":    {"refresh_token"},
+		"refresh_token": {refreshToken},
 	}
+	if !p.PKCE {
+		data.Set("client_secret", p.ClientSecret)
+	}
+	return p.postToken(client, data)
+}
+
+// Revoke 通知平台作废令牌，尽力而为：失败只返回错误，不影响本地断开。
+func (p *Provider) Revoke(client *http.Client, token, tokenTypeHint string) error {
+	if p.RevokeURL == "" || token == "" {
+		return nil
+	}
+	data := url.Values{"token": {token}, "client_id": {p.ClientID}}
+	if tokenTypeHint != "" {
+		data.Set("token_type_hint", tokenTypeHint)
+	}
+	resp, err := client.PostForm(p.RevokeURL, data)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("revoke 返回 HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+func (p *Provider) postToken(client *http.Client, data url.Values) (TokenResponse, error) {
 	req, err := http.NewRequest(http.MethodPost, p.TokenURL, strings.NewReader(data.Encode()))
 	if err != nil {
 		return TokenResponse{}, err
@@ -91,6 +160,17 @@ func (p *Provider) ExchangeCode(client *http.Client, code, redirectURI string) (
 	body, _ := io.ReadAll(resp.Body)
 
 	var tr TokenResponse
+	if resp.StatusCode >= 400 {
+		var e struct {
+			Error       string `json:"error"`
+			Description string `json:"error_description"`
+		}
+		_ = json.Unmarshal(body, &e)
+		if e.Error != "" {
+			return TokenResponse{}, &TokenError{Code: e.Error, Description: e.Description}
+		}
+		return TokenResponse{}, fmt.Errorf("token 接口返回 HTTP %d", resp.StatusCode)
+	}
 	if err := json.Unmarshal(body, &tr); err != nil {
 		// 部分提供商返回 form-encoded 格式（如 GitHub）
 		vals, _ := url.ParseQuery(string(body))
@@ -100,6 +180,19 @@ func (p *Provider) ExchangeCode(client *http.Client, code, redirectURI string) (
 		return TokenResponse{}, fmt.Errorf("响应中无 access_token: %s", string(body))
 	}
 	return tr, nil
+}
+
+// TokenError 是 token 接口按 OAuth 规范返回的错误（如 invalid_grant：刷新令牌已失效）
+type TokenError struct {
+	Code        string
+	Description string
+}
+
+func (e *TokenError) Error() string {
+	if e.Description != "" {
+		return e.Code + ": " + e.Description
+	}
+	return e.Code
 }
 
 // GetUserInfo 获取授权用户的基本信息
@@ -170,6 +263,11 @@ var (
 	vercelClientSecret  = ""
 	// vercelIntegrationSlug 是在 Vercel Integration Console 创建时指定的 slug
 	vercelIntegrationSlug = "gridea-pro"
+	// cloudflareClientID 是 Cloudflare 后台 Manage Account > OAuth clients 里的「Gridea Pro」客户端。
+	// 走 PKCE、没有 client secret，ID 本身可以公开。客户端可见性为 private 时只有所属账号的成员能授权，
+	// 改成 public 后所有 Cloudflare 用户可用（不可撤回），ID 不变。
+	// 回调地址在后台登记为 http://127.0.0.1:53685/oauth/callback，改端口要同步改后台登记。
+	cloudflareClientID = "dd69fcae0fc91a772bb2c0c7a87070e7"
 )
 
 // envFallback 未被 ldflags 注入的变量，尝试从环境变量读取（本地开发场景）
@@ -194,6 +292,7 @@ func init() {
 	envFallback(&netlifyClientSecret, "NETLIFY_CLIENT_SECRET")
 	envFallback(&vercelClientID, "VERCEL_CLIENT_ID")
 	envFallback(&vercelClientSecret, "VERCEL_CLIENT_SECRET")
+	envFallback(&cloudflareClientID, "CLOUDFLARE_OAUTH_CLIENT_ID")
 
 	Providers = map[string]*Provider{
 		"github": {
@@ -275,25 +374,60 @@ func init() {
 				return UserInfo{Username: name, AvatarURL: avatarURL, Email: wrapper.User.Email}
 			},
 		},
+		"cloudflare": {
+			ID:          "cloudflare",
+			AuthURL:     "https://dash.cloudflare.com/oauth2/auth",
+			TokenURL:    "https://dash.cloudflare.com/oauth2/token",
+			RevokeURL:   "https://dash.cloudflare.com/oauth2/revoke",
+			UserInfoURL: "https://api.cloudflare.com/client/v4/user",
+			ClientID:    cloudflareClientID,
+			PKCE:        true,
+			FixedPort:   53685,
+			// 发布到 Workers 静态资源与绑定自定义域名所需的最小权限；offline_access 用来拿刷新令牌。
+			// 必须与后台客户端登记的 scopes 一致，多要会被拒绝。
+			Scopes: []string{"account-settings.read", "user-details.read", "workers-scripts.edit", "zone.read", "offline_access"},
+			UserInfoParser: func(body []byte) UserInfo {
+				var v struct {
+					Result struct {
+						Email     string `json:"email"`
+						FirstName string `json:"first_name"`
+						LastName  string `json:"last_name"`
+					} `json:"result"`
+				}
+				json.Unmarshal(body, &v)
+				name := strings.TrimSpace(v.Result.FirstName + " " + v.Result.LastName)
+				if name == "" {
+					name = v.Result.Email
+				}
+				return UserInfo{Username: name, Email: v.Result.Email}
+			},
+		},
 	}
 }
 
 // IsOAuthSupported 平台是否支持 OAuth
 func IsOAuthSupported(providerID string) bool {
+	if providerID == EdgeOneProviderID {
+		return true
+	}
 	_, ok := Providers[providerID]
 	return ok
 }
 
 // IsOAuthConfigured 平台 OAuth 凭证是否已配置
 func IsOAuthConfigured(providerID string) bool {
+	// EdgeOne 复用官方 CLI 的浏览器登录，不需要注册应用
+	if providerID == EdgeOneProviderID {
+		return true
+	}
 	p, ok := Providers[providerID]
 	if !ok {
 		return false
 	}
-	return p.ClientID != "" && p.ClientSecret != ""
+	return p.ClientID != "" && (p.PKCE || p.ClientSecret != "")
 }
 
 // SupportedProviders 返回所有支持 OAuth 的平台 ID 列表
 func SupportedProviders() []string {
-	return []string{"github", "netlify", "vercel"}
+	return []string{"github", "netlify", "vercel", "cloudflare", EdgeOneProviderID}
 }

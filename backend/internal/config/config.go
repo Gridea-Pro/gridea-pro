@@ -32,6 +32,9 @@ type PlatformMeta struct {
 	Username     string `json:"username,omitempty"`
 	AvatarURL    string `json:"avatarUrl,omitempty"`
 	Email        string `json:"email,omitempty"`
+	// TokenExpiresAt 授权令牌的过期时间（Unix 秒）；0 表示长期有效或手动配置。
+	// 只有带刷新令牌的平台（Cloudflare）会写，用来在发布前提前续期。
+	TokenExpiresAt int64 `json:"tokenExpiresAt,omitempty"`
 }
 
 // AppConfig 定义应用级别的全局配置
