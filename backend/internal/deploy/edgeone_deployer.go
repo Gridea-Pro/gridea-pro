@@ -139,7 +139,7 @@ func (p *EdgeOneProvider) call(ctx context.Context, base, token, action string, 
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode >= 300 {
 		return &edgeoneAPIError{Action: action, Message: fmt.Sprintf("HTTP %d：%s", resp.StatusCode, strings.TrimSpace(string(raw)))}
@@ -337,7 +337,7 @@ func (p *EdgeOneProvider) Deploy(ctx context.Context, outputDir string, setting 
 	if err != nil {
 		return err
 	}
-	defer os.Remove(zipPath)
+	defer func() { _ = os.Remove(zipPath) }()
 	logger(fmt.Sprintf("压缩包大小: %s", formatBytes(zipSize)))
 
 	var tok struct {
@@ -465,7 +465,7 @@ func (p *EdgeOneProvider) putCOSObject(ctx context.Context, bucket, region, key,
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return fmt.Errorf("COS 返回 HTTP %d：%s", resp.StatusCode, strings.TrimSpace(string(raw)))

@@ -82,7 +82,7 @@ func (c *aliyunClient) call(ctx context.Context, endpoint, action string, params
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode >= 300 {
 		var e struct {

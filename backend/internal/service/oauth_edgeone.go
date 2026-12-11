@@ -31,7 +31,7 @@ func (s *OAuthService) startEdgeOneLogin(ctx context.Context, lang string) error
 	port := listener.Addr().(*net.TCPAddr).Port
 	state, err := generateOAuthState()
 	if err != nil {
-		listener.Close()
+		_ = listener.Close()
 		return err
 	}
 	site := oauth.EdgeOneSiteForLang(lang)
@@ -50,7 +50,7 @@ func (s *OAuthService) startEdgeOneLogin(ctx context.Context, lang string) error
 
 	s.mu.Lock()
 	if s.activeServer != nil {
-		s.activeServer.Close()
+		_ = s.activeServer.Close()
 	}
 	s.activeServer = server
 	s.mu.Unlock()
@@ -60,9 +60,9 @@ func (s *OAuthService) startEdgeOneLogin(ctx context.Context, lang string) error
 		case <-time.After(5 * time.Minute):
 		case <-ctx.Done():
 		}
-		server.Close()
+		_ = server.Close()
 	}()
-	go server.Serve(listener)
+	go func() { _ = server.Serve(listener) }()
 
 	runtime.BrowserOpenURL(ctx, oauth.EdgeOneLoginURL(site, port, state))
 	return nil
@@ -173,7 +173,7 @@ func (h *edgeoneLoginHandler) complete(cb oauth.EdgeOneCallback) error {
 		go func() {
 			time.Sleep(3 * time.Second)
 			if h.server != nil {
-				h.server.Close()
+				_ = h.server.Close()
 			}
 		}()
 	}()

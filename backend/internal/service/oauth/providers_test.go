@@ -22,10 +22,10 @@ func TestPKCEAuthURLAndExchange(t *testing.T) {
 
 	var got url.Values
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.ParseForm()
+		_ = r.ParseForm()
 		got = r.PostForm
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"access_token":"a1","refresh_token":"r1","expires_in":3599,"token_type":"bearer"}`))
+		_, _ = w.Write([]byte(`{"access_token":"a1","refresh_token":"r1","expires_in":3599,"token_type":"bearer"}`))
 	}))
 	defer srv.Close()
 
@@ -56,9 +56,9 @@ func TestPKCEAuthURLAndExchange(t *testing.T) {
 func TestNonPKCEExchangeKeepsClientSecret(t *testing.T) {
 	var got url.Values
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.ParseForm()
+		_ = r.ParseForm()
 		got = r.PostForm
-		w.Write([]byte(`access_token=gh1&token_type=bearer`))
+		_, _ = w.Write([]byte(`access_token=gh1&token_type=bearer`))
 	}))
 	defer srv.Close()
 	p := &Provider{TokenURL: srv.URL, ClientID: "cid", ClientSecret: "sec"}
@@ -80,10 +80,10 @@ func TestNonPKCEExchangeKeepsClientSecret(t *testing.T) {
 func TestRefreshInvalidGrantIsTokenError(t *testing.T) {
 	var got url.Values
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.ParseForm()
+		_ = r.ParseForm()
 		got = r.PostForm
 		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte(`{"error":"invalid_grant","error_description":"token revoked"}`))
+		_, _ = w.Write([]byte(`{"error":"invalid_grant","error_description":"token revoked"}`))
 	}))
 	defer srv.Close()
 	p := &Provider{TokenURL: srv.URL, ClientID: "cid", PKCE: true}

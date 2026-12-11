@@ -22,7 +22,9 @@ type fakePagesAPI struct {
 func (f *fakePagesAPI) handler(t *testing.T) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
-		json.NewDecoder(r.Body).Decode(&body)
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("请求体不是 JSON: %v", err)
+		}
 		auth := r.Header.Get("Authorization")
 		w.Header().Set("Content-Type", "application/json")
 		switch body["Action"] {
@@ -30,17 +32,17 @@ func (f *fakePagesAPI) handler(t *testing.T) http.HandlerFunc {
 			if auth != "Bearer temp" {
 				t.Errorf("查空间应使用临时令牌，实际 %q", auth)
 			}
-			w.Write([]byte(`{"Code":0,"Data":{"Response":` + f.zonesResp + `}}`))
+			_, _ = w.Write([]byte(`{"Code":0,"Data":{"Response":` + f.zonesResp + `}}`))
 		case "CreateOrDescribeTokenByMCP":
 			f.createdName, _ = body["Name"].(string)
 			f.createdZoneID, _ = body["ZoneId"].(string)
-			w.Write([]byte(`{"Code":0,"Data":{"Response":{"TokenData":{"Token":"long-lived"}}}}`))
+			_, _ = w.Write([]byte(`{"Code":0,"Data":{"Response":{"TokenData":{"Token":"long-lived"}}}}`))
 		case "DescribeUserInfo":
 			if auth != "Bearer long-lived" {
 				t.Errorf("校验应使用新发布令牌，实际 %q", auth)
 			}
 			// 这个接口的结果直接放在 Data，不包 Response（真实接口如此）
-			w.Write([]byte(`{"Code":0,"Data":{"ZoneId":"` + f.tokenZone + `","Uin":"1"}}`))
+			_, _ = w.Write([]byte(`{"Code":0,"Data":{"ZoneId":"` + f.tokenZone + `","Uin":"1"}}`))
 		default:
 			t.Errorf("未预期的接口 %v", body["Action"])
 		}
@@ -91,7 +93,7 @@ func TestExchangeEdgeOneTokenRejectsZoneMismatch(t *testing.T) {
 
 func TestExchangeEdgeOneTokenNotActivated(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"Code":0,"Data":{"Response":{"Error":{"Code":"ResourceNotFound.User.NotFound","Message":"user not exist"}}}}`))
+		_, _ = w.Write([]byte(`{"Code":0,"Data":{"Response":{"Error":{"Code":"ResourceNotFound.User.NotFound","Message":"user not exist"}}}}`))
 	}))
 	defer srv.Close()
 	old := edgeoneLoginAPIBases[EdgeOneSiteChina]
