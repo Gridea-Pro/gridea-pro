@@ -174,7 +174,7 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 		s.log(ctx, msg)
 	}
 
-	// 5. 各平台同时发布。平台之间互不依赖，总耗时取决于最慢的一家，而不是逐个相加。
+	// 5. 各平台同时部署。平台之间互不依赖，总耗时取决于最慢的一家，而不是逐个相加。
 	// 例外：GitHub / Coding 这类 Git 发布方式要往 output 里写各自的 CNAME 文件，
 	// 它们之间仍按顺序执行；其他平台不读 CNAME 文件（collectSiteFiles 会跳过），不受影响。
 	results := make([]deployResult, len(platformsToDeploy))
@@ -185,21 +185,21 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 		name := deploy.PlatformDisplayName(p)
 		plog := func(msg string) { s.log(ctx, fmt.Sprintf("[%s] %s", name, msg)) }
 		start := time.Now()
-		plog("开始发布")
+		plog("开始部署")
 		provider := deploy.NewProvider(&platformSetting, s.knownHostsPath)
 		if deploy.UsesCNAMEFile(p) {
 			if err := deploy.PrepareCNAME(s.appDir, outputDir, &platformSetting, plog); err != nil {
 				results[i].err = err
-				plog(fmt.Sprintf("❌ 发布失败: %v", err))
+				s.log(ctx, fmt.Sprintf("❌ %s 部署失败: %v", name, err))
 				return
 			}
 		}
 		if err := provider.Deploy(ctx, outputDir, &platformSetting, plog); err != nil {
 			results[i].err = err
-			plog(fmt.Sprintf("❌ 发布失败（用时 %s）: %v", formatDeployDuration(time.Since(start)), err))
+			s.log(ctx, fmt.Sprintf("❌ %s 部署失败（用时 %s）: %v", name, formatDeployDuration(time.Since(start)), err))
 			return
 		}
-		plog(fmt.Sprintf("✅ 发布成功，用时 %s", formatDeployDuration(time.Since(start))))
+		s.log(ctx, fmt.Sprintf("✅ %s 部署成功，用时 %s", name, formatDeployDuration(time.Since(start))))
 	}
 
 	var gitIdx []int
