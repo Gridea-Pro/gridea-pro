@@ -17,9 +17,9 @@ type ConfigSuggester interface {
 	SuggestConfig(ctx context.Context, setting *domain.Setting) (map[string]string, error)
 }
 
-// defaultProjectName 授权后自动起的项目名。被占用时依次尝试 gridea-blog-2、-3…，
+// defaultProjectName 授权后自动起的项目名。被占用时依次尝试 gridea-pro-blog-2、-3…，
 // 绝不复用账号里已有的同名项目：那可能是用户别的网站，发布会把它整个覆盖掉。
-const defaultProjectName = "gridea-blog"
+const defaultProjectName = "gridea-pro-blog"
 
 func pickFreeProjectName(taken func(name string) (bool, error)) (string, error) {
 	for i := 1; i <= 50; i++ {

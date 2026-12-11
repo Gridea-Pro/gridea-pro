@@ -7,13 +7,13 @@ import (
 )
 
 func TestCloudflareSuggestSkipsTakenNames(t *testing.T) {
-	f := &fakeCloudflare{accounts: []map[string]string{{"id": "acc1", "name": "Alice"}}, scripts: []string{"gridea-blog", "other"}}
+	f := &fakeCloudflare{accounts: []map[string]string{{"id": "acc1", "name": "Alice"}}, scripts: []string{"gridea-pro-blog", "other"}}
 	p := newTestCloudflare(t, f)
 	got, err := p.SuggestConfig(context.Background(), platformSetting("cloudflare", map[string]any{"token": "tok"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"accountId": "acc1", "repository": "gridea-blog-2", "domain": "https://gridea-blog-2.alice.workers.dev"}
+	want := map[string]string{"accountId": "acc1", "repository": "gridea-pro-blog-2", "domain": "https://gridea-pro-blog-2.alice.workers.dev"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
@@ -44,18 +44,18 @@ func TestCloudflareSuggestMultipleAccounts(t *testing.T) {
 
 func TestEdgeOneSuggestCreatesFreeProject(t *testing.T) {
 	for _, provider := range []string{"Upload", "Github"} {
-		f := &fakeEdgeOne{project: &edgeoneProject{ProjectID: "pid-0", Name: "gridea-blog", Provider: provider}}
+		f := &fakeEdgeOne{project: &edgeoneProject{ProjectID: "pid-0", Name: "gridea-pro-blog", Provider: provider}}
 		p := newTestEdgeOne(t, f)
 		got, err := p.SuggestConfig(context.Background(), platformSetting("edgeone", map[string]any{"token": "eo-token"}))
 		if err != nil {
 			t.Fatalf("%s: %v", provider, err)
 		}
-		want := map[string]string{"repository": "gridea-blog-2", "domain": "https://my-blog-abc.edgeone.app"}
+		want := map[string]string{"repository": "gridea-pro-blog-2", "domain": "https://my-blog-abc.edgeone.app"}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s: got %v, want %v", provider, got, want)
 		}
-		if f.createdParams["Name"] != "gridea-blog-2" {
-			t.Fatalf("%s: 应创建 gridea-blog-2，实际 %v", provider, f.createdParams["Name"])
+		if f.createdParams["Name"] != "gridea-pro-blog-2" {
+			t.Fatalf("%s: 应创建 gridea-pro-blog-2，实际 %v", provider, f.createdParams["Name"])
 		}
 	}
 }
