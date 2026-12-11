@@ -36,11 +36,26 @@ func (s *Setting) IsDeployNotifyEnabled() bool {
 // SensitiveFields 各平台需要存入 Keychain 的敏感字段
 // key: 平台 ID，value: 字段名列表
 var SensitiveFields = map[string][]string{
-	"github":  {"token"},
-	"coding":  {"token"},
-	"netlify": {"netlifyAccessToken"},
-	"vercel":  {"token"},
-	"sftp":    {"password", "privateKey"},
+	"github":     {"token"},
+	"coding":     {"token"},
+	"netlify":    {"netlifyAccessToken"},
+	"vercel":     {"token"},
+	"cloudflare": {"token"},
+	"esa":        {"accessKeySecret"},
+	"edgeone":    {"token"},
+	"sftp":       {"password", "privateKey"},
+}
+
+// IsSensitiveField 判断某个平台配置项是否属于敏感字段（任一平台）。供对外展示配置时打码。
+func IsSensitiveField(field string) bool {
+	for _, fields := range SensitiveFields {
+		for _, f := range fields {
+			if f == field {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ExtractSensitiveFields 从 PlatformConfigs 中提取敏感字段
@@ -96,11 +111,14 @@ func (s *Setting) InjectCredentials(credentials map[string]string) {
 
 // platformFieldOrder 定义各平台配置项的输出顺序，与前端表单顺序一致
 var platformFieldOrder = map[string][]string{
-	"github":  {"domain", "repository", "branch", "username", "email", "tokenUsername", "token", "cname"},
-	"coding":  {"domain", "repository", "branch", "username", "email", "tokenUsername", "token", "cname"},
-	"netlify": {"domain", "netlifySiteId", "netlifyAccessToken"},
-	"vercel":  {"domain", "repository", "token", "cname"},
-	"sftp":    {"domain", "transferProtocol", "ftpMode", "allowInsecureTLS", "server", "port", "username", "password", "privateKey", "remotePath"},
+	"github":     {"domain", "repository", "branch", "username", "email", "tokenUsername", "token", "cname"},
+	"coding":     {"domain", "repository", "branch", "username", "email", "tokenUsername", "token", "cname"},
+	"netlify":    {"domain", "netlifySiteId", "netlifyAccessToken"},
+	"vercel":     {"domain", "repository", "token", "cname"},
+	"cloudflare": {"domain", "repository", "accountId", "token", "cname"},
+	"esa":        {"domain", "repository", "accessKeyId", "accessKeySecret", "cname"},
+	"edgeone":    {"domain", "repository", "token"},
+	"sftp":       {"domain", "transferProtocol", "ftpMode", "allowInsecureTLS", "server", "port", "username", "password", "privateKey", "remotePath"},
 }
 
 // MarshalJSON 自定义 JSON 序列化，确保平台配置项按前端表单顺序输出
@@ -303,6 +321,15 @@ func (s *Setting) NetlifyAccessToken() string { return s.Get("netlifyAccessToken
 
 // NetlifySiteId 当前平台的 Netlify Site ID
 func (s *Setting) NetlifySiteId() string { return s.Get("netlifySiteId") }
+
+// AccountID 当前平台的账户 ID（Cloudflare）
+func (s *Setting) AccountID() string { return s.Get("accountId") }
+
+// AccessKeyID 当前平台的 AccessKey ID（阿里云 ESA）
+func (s *Setting) AccessKeyID() string { return s.Get("accessKeyId") }
+
+// AccessKeySecret 当前平台的 AccessKey Secret（阿里云 ESA）
+func (s *Setting) AccessKeySecret() string { return s.Get("accessKeySecret") }
 
 // Server 当前平台的服务器地址
 func (s *Setting) Server() string { return s.Get("server") }

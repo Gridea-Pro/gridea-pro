@@ -106,6 +106,7 @@ func (s *SettingService) SaveSetting(ctx context.Context, setting domain.Setting
 func (s *SettingService) RemoteDetect(ctx context.Context, setting domain.Setting) (map[string]interface{}, error) {
 	success := false
 	message := ""
+	siteURL := ""
 
 	switch setting.Platform {
 	case "github", "coding":
@@ -306,12 +307,34 @@ func (s *SettingService) RemoteDetect(ctx context.Context, setting domain.Settin
 			message = "SFTP 连接成功"
 		}
 
+	case "cloudflare", "esa", "edgeone":
+		checker, ok := deploy.NewProvider(&setting, s.knownHostsPath).(deploy.ConnectionChecker)
+		if !ok {
+			message = "不支持的平台类型"
+			break
+		}
+		checkCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		info, err := checker.CheckConnection(checkCtx, &setting)
+		cancel()
+		if err != nil {
+			message = err.Error()
+			break
+		}
+		success = true
+		message = "连接成功"
+		siteURL = info.SiteURL
+
 	default:
 		message = "不支持的平台类型"
 	}
 
-	return map[string]interface{}{
+	result := map[string]interface{}{
 		"success": success,
 		"message": message,
-	}, nil
+	}
+	// siteUrl：平台能确定的站点默认网址，设置页在「网站地址」为空时自动填入
+	if siteURL != "" {
+		result["siteUrl"] = siteURL
+	}
+	return result, nil
 }

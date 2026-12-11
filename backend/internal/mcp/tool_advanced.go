@@ -66,33 +66,12 @@ func deploySiteHandler(settingService *service.SettingService, renderer *engine.
 		}
 
 		// 3. Select deploy provider
-		var provider deploy.Provider
-		switch setting.Platform {
-		case "github", "coding":
-			provider = deploy.NewGitProvider()
-		case "vercel":
-			proxyURL := ""
-			if setting.ProxyEnabled {
-				proxyURL = setting.ProxyURL
-			}
-			provider = deploy.NewVercelProvider(proxyURL)
-		case "netlify":
-			proxyURL := ""
-			if setting.ProxyEnabled {
-				proxyURL = setting.ProxyURL
-			}
-			provider = deploy.NewNetlifyProvider(proxyURL)
-		case "sftp":
-			if setting.TransferProtocol() == "ftp" {
-				provider = deploy.NewFtpProvider()
-			} else {
-				// 与桌面端共用指纹记录；否则 MCP 进程每次重启都重新「首次信任」，校验形同虚设。
-				cm, _ := config.NewConfigManager()
-				provider = deploy.NewSftpProviderWithKnownHosts(cm.KnownHostsPath())
-			}
-		default:
-			provider = deploy.NewGitProvider()
+		// 与桌面端共用 SFTP 指纹记录；否则 MCP 进程每次重启都重新「首次信任」，校验形同虚设。
+		knownHostsPath := ""
+		if cm, err := config.NewConfigManager(); err == nil {
+			knownHostsPath = cm.KnownHostsPath()
 		}
+		provider := deploy.NewProvider(&setting, knownHostsPath)
 
 		// 4. Deploy
 		logger := func(msg string) {
