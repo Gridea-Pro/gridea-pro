@@ -174,33 +174,78 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 		s.log(ctx, msg)
 	}
 
-	// 5. Deploy to each enabled platform
-	var deployErrors []string
-	for _, p := range platformsToDeploy {
-		s.log(ctx, fmt.Sprintf("Deploying to %s...", p))
-
-		// Clone setting and set active platform for per-platform config access
+	// 5. 各平台同时发布。平台之间互不依赖，总耗时取决于最慢的一家，而不是逐个相加。
+	// 例外：GitHub / Coding 这类 Git 发布方式要往 output 里写各自的 CNAME 文件，
+	// 它们之间仍按顺序执行；其他平台不读 CNAME 文件（collectSiteFiles 会跳过），不受影响。
+	results := make([]deployResult, len(platformsToDeploy))
+	runOne := func(i int, p string) {
 		platformSetting := setting.Clone()
 		platformSetting.Platform = p
-
-		platform = platformSetting.Platform
-		siteDomain = platformSetting.Domain()
-
+		results[i] = deployResult{platform: p, domain: platformSetting.Domain()}
+		name := deploy.PlatformDisplayName(p)
+		plog := func(msg string) { s.log(ctx, fmt.Sprintf("[%s] %s", name, msg)) }
+		start := time.Now()
+		plog("开始发布")
 		provider := deploy.NewProvider(&platformSetting, s.knownHostsPath)
+		if deploy.UsesCNAMEFile(p) {
+			if err := deploy.PrepareCNAME(s.appDir, outputDir, &platformSetting, plog); err != nil {
+				results[i].err = err
+				plog(fmt.Sprintf("❌ 发布失败: %v", err))
+				return
+			}
+		}
+		if err := provider.Deploy(ctx, outputDir, &platformSetting, plog); err != nil {
+			results[i].err = err
+			plog(fmt.Sprintf("❌ 发布失败（用时 %s）: %v", formatDeployDuration(time.Since(start)), err))
+			return
+		}
+		plog(fmt.Sprintf("✅ 发布成功，用时 %s", formatDeployDuration(time.Since(start))))
+	}
 
-		if err := deploy.PrepareCNAME(s.appDir, outputDir, &platformSetting, logger); err != nil {
-			errMsg := fmt.Sprintf("%s: %v", platform, err)
-			s.log(ctx, fmt.Sprintf("❌ %s 部署失败: %v", platform, err))
-			deployErrors = append(deployErrors, errMsg)
+	var gitIdx []int
+	for i, p := range platformsToDeploy {
+		if deploy.UsesCNAMEFile(p) {
+			gitIdx = append(gitIdx, i)
+		}
+	}
+	if len(gitIdx) == 0 {
+		// 没有 Git 平台时清掉以前留下的 CNAME，避免 Netlify / Vercel / SFTP 把它带上去
+		cleanSetting := setting.Clone()
+		cleanSetting.Platform = platformsToDeploy[0]
+		if err := deploy.PrepareCNAME(s.appDir, outputDir, &cleanSetting, logger); err != nil {
+			s.log(ctx, fmt.Sprintf("清理 CNAME 失败: %v", err))
+		}
+	}
+
+	var wg sync.WaitGroup
+	if len(gitIdx) > 0 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for _, i := range gitIdx {
+				runOne(i, platformsToDeploy[i])
+			}
+		}()
+	}
+	for i, p := range platformsToDeploy {
+		if deploy.UsesCNAMEFile(p) {
 			continue
 		}
-		if err := provider.Deploy(ctx, outputDir, &platformSetting, logger); err != nil {
-			errMsg := fmt.Sprintf("%s: %v", platform, err)
-			s.log(ctx, fmt.Sprintf("❌ %s 部署失败: %v", platform, err))
-			deployErrors = append(deployErrors, errMsg)
+		wg.Add(1)
+		go func(i int, p string) {
+			defer wg.Done()
+			runOne(i, p)
+		}(i, p)
+	}
+	wg.Wait()
+
+	var deployErrors []string
+	for _, r := range results {
+		platform, siteDomain = r.platform, r.domain
+		if r.err != nil {
+			deployErrors = append(deployErrors, fmt.Sprintf("%s: %v", r.platform, r.err))
 		} else {
-			s.log(ctx, fmt.Sprintf("✅ %s 部署成功", platform))
-			deployedPlatforms = append(deployedPlatforms, platform)
+			deployedPlatforms = append(deployedPlatforms, r.platform)
 		}
 	}
 
@@ -209,6 +254,12 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 	}
 
 	return nil
+}
+
+type deployResult struct {
+	platform string
+	domain   string
+	err      error
 }
 
 // CancelDeploy 中断当前正在进行的部署。

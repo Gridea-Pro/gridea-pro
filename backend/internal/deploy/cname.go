@@ -22,6 +22,10 @@ const cnameMarkerFile = ".deploy-cname"
 // Vercel 的自定义域名走 API 绑定（见 setting_facade），Netlify / SFTP 不认这个文件。
 var cnamePlatforms = map[string]bool{"github": true, "coding": true}
 
+// UsesCNAMEFile 判断平台是否靠 output 根目录的 CNAME 文件绑定域名（Git Pages 类）。
+// 这类平台发布前要改写 output/CNAME，多平台同时发布时它们之间必须按顺序执行。
+func UsesCNAMEFile(platform string) bool { return cnamePlatforms[platform] }
+
 // PrepareCNAME 在每个平台发布前，按「这个平台该有什么」重写 output/CNAME。
 //
 // 多平台发布轮流复用同一个 output 目录，上一个平台写入的 CNAME 不处理就会被下一个平台带上去。

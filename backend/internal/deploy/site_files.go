@@ -24,7 +24,7 @@ type siteFile struct {
 }
 
 // collectSiteFiles 列出 output 目录里要发布的文件，跳过规则与其他发布方式一致：
-// 不发 .git / .github 目录，不发 .DS_Store / .gitignore。
+// 不发 .git / .github 目录，不发 .DS_Store / .gitignore，也不发根目录的 CNAME。
 func collectSiteFiles(outputDir string) ([]siteFile, error) {
 	var files []siteFile
 	err := filepath.Walk(outputDir, func(path string, info os.FileInfo, err error) error {
@@ -47,6 +47,11 @@ func collectSiteFiles(outputDir string) ([]siteFile, error) {
 		rel, err := filepath.Rel(outputDir, path)
 		if err != nil {
 			return err
+		}
+		// 根目录的 CNAME 只对 GitHub / Coding Pages 有意义；它们和本类平台同时发布时会改写这个文件，
+		// 不跳过的话，有没有带上它取决于时机。
+		if rel == cnameFile {
+			return nil
 		}
 		files = append(files, siteFile{Rel: filepath.ToSlash(rel), Abs: path, Size: info.Size()})
 		return nil

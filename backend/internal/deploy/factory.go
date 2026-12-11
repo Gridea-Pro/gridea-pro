@@ -49,3 +49,23 @@ func NewProvider(setting *domain.Setting, knownHostsPath string) Provider {
 		return NewGitProvider()
 	}
 }
+
+var platformDisplayNames = map[string]string{
+	"github":     "GitHub",
+	"coding":     "Coding",
+	"gitee":      "Gitee",
+	"vercel":     "Vercel",
+	"netlify":    "Netlify",
+	"cloudflare": "Cloudflare",
+	"esa":        "阿里云 ESA",
+	"edgeone":    "EdgeOne",
+	"sftp":       "SFTP",
+}
+
+// PlatformDisplayName 返回发布日志里给用户看的平台名。
+func PlatformDisplayName(platform string) string {
+	if n, ok := platformDisplayNames[platform]; ok {
+		return n
+	}
+	return platform
+}
