@@ -384,8 +384,10 @@ func init() {
 			PKCE:        true,
 			FixedPort:   53685,
 			// 发布到 Workers 静态资源与绑定自定义域名所需的最小权限；offline_access 用来拿刷新令牌。
+			// Workers 按单个 Worker 授权：workers-scripts.edit 只能改已存在的 Worker，第一次发布要新建
+			// Worker，必须有产品级的 workers-scripts.admin。
 			// 必须与后台客户端登记的 scopes 一致，多要会被拒绝。
-			Scopes: []string{"account-settings.read", "user-details.read", "workers-scripts.edit", "zone.read", "offline_access"},
+			Scopes: []string{"account-settings.read", "user-details.read", "workers-scripts.admin", "workers-scripts.edit", "zone.read", "offline_access"},
 			UserInfoParser: func(body []byte) UserInfo {
 				var v struct {
 					Result struct {
