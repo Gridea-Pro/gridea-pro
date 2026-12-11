@@ -162,3 +162,37 @@ func TestLiveEdgeOne(t *testing.T) {
 		"token": token, "repository": liveProject(t), "area": os.Getenv("GRIDEA_LIVE_EDGEONE_AREA"),
 	})
 }
+
+// TestLiveDeployDir 把一个已生成好的整站目录发布到平台（用于用真实博客做验收），只发布不核对。
+// GRIDEA_LIVE_DIR_CLOUDFLARE / GRIDEA_LIVE_DIR_ESA / GRIDEA_LIVE_DIR_EDGEONE 指定各平台要发布的目录。
+func TestLiveDeployDir(t *testing.T) {
+	type target struct {
+		dirEnv   string
+		platform string
+		provider Provider
+		cfg      map[string]any
+	}
+	targets := []target{
+		{"GRIDEA_LIVE_DIR_CLOUDFLARE", "cloudflare", NewCloudflareProvider(""), map[string]any{
+			"token": os.Getenv("GRIDEA_LIVE_CF_TOKEN"), "accountId": os.Getenv("GRIDEA_LIVE_CF_ACCOUNT"), "repository": liveProject(t)}},
+		{"GRIDEA_LIVE_DIR_ESA", "esa", NewESAProvider(""), map[string]any{
+			"accessKeyId": os.Getenv("GRIDEA_LIVE_ESA_AK"), "accessKeySecret": os.Getenv("GRIDEA_LIVE_ESA_SK"), "repository": liveProject(t)}},
+		{"GRIDEA_LIVE_DIR_EDGEONE", "edgeone", NewEdgeOneProvider(""), map[string]any{
+			"token": os.Getenv("GRIDEA_LIVE_EDGEONE_TOKEN"), "repository": liveProject(t)}},
+	}
+	for _, tg := range targets {
+		dir := os.Getenv(tg.dirEnv)
+		if dir == "" {
+			continue
+		}
+		t.Run(tg.platform, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+			defer cancel()
+			start := time.Now()
+			if err := tg.provider.Deploy(ctx, dir, platformSetting(tg.platform, tg.cfg), func(m string) { t.Log(m) }); err != nil {
+				t.Fatalf("发布失败: %v", err)
+			}
+			t.Logf("用时 %s", time.Since(start).Round(time.Second))
+		})
+	}
+}

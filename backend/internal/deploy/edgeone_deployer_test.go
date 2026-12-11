@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -23,6 +24,7 @@ type fakeEdgeOne struct {
 	cosAuth       string
 	cosToken      string
 	zipEntries    []string
+	zipUTF8Flags  int
 	deployStatus  []string // 依次返回的部署状态
 	createdParams map[string]any
 }
@@ -87,6 +89,9 @@ func (f *fakeEdgeOne) cosHandler(t *testing.T) http.HandlerFunc {
 		}
 		for _, zf := range zr.File {
 			f.zipEntries = append(f.zipEntries, zf.Name)
+			if zf.Flags&0x800 != 0 {
+				f.zipUTF8Flags++
+			}
 		}
 	}
 }
@@ -105,7 +110,7 @@ func newTestEdgeOne(t *testing.T, f *fakeEdgeOne) *EdgeOneProvider {
 }
 
 func TestEdgeOneDeployCreatesProjectAndDeploysZip(t *testing.T) {
-	site := writeSite(t, map[string]string{"index.html": "home", "post/a/index.html": "a"})
+	site := writeSite(t, map[string]string{"index.html": "home", "post/a/index.html": "a", "images/图层 2.png": "png"})
 	f := &fakeEdgeOne{deployStatus: []string{"Pending", "Process", "Success"}}
 	p := newTestEdgeOne(t, f)
 
@@ -124,8 +129,11 @@ func TestEdgeOneDeployCreatesProjectAndDeploysZip(t *testing.T) {
 	if f.cosToken != "sts" || !strings.HasPrefix(f.cosAuth, "q-sign-algorithm=sha1&q-ak=sid&") {
 		t.Errorf("COS 签名或临时令牌缺失: auth=%q token=%q", f.cosAuth, f.cosToken)
 	}
-	if len(f.zipEntries) != 2 {
+	if len(f.zipEntries) != 3 || !slices.Contains(f.zipEntries, "images/图层 2.png") {
 		t.Errorf("zip 内容不对: %v", f.zipEntries)
+	}
+	if f.zipUTF8Flags != 0 {
+		t.Errorf("EdgeOne 的 zip 不能带 UTF-8 文件名标记（会被它解坏），实际 %d 个条目带了", f.zipUTF8Flags)
 	}
 	var dep map[string]any
 	for _, r := range f.requests {
