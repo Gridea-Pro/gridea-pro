@@ -175,7 +175,7 @@ func (p *EdgeOneProvider) call(ctx context.Context, base, token, action string, 
 
 // resolveBase 找到令牌所属站点的接口地址：令牌只在签发它的站点有效。
 func (p *EdgeOneProvider) resolveBase(ctx context.Context, token string) (string, error) {
-	var firstErr error
+	var firstErr, netErr error
 	for _, base := range p.apiBases {
 		err := p.call(ctx, base, token, "DescribePagesProjects", map[string]any{"Offset": 0, "Limit": 1}, nil)
 		if err == nil {
@@ -184,6 +184,14 @@ func (p *EdgeOneProvider) resolveBase(ctx context.Context, token string) (string
 		if firstErr == nil {
 			firstErr = err
 		}
+		var apiErr *edgeoneAPIError
+		if !errors.As(err, &apiErr) && netErr == nil {
+			netErr = err
+		}
+	}
+	// 有接口没连上时判断不了令牌真假（令牌只在其中一个站点有效），按网络问题报，不能让用户白白重新登录。
+	if netErr != nil {
+		return "", fmt.Errorf("连不上 EdgeOne Pages 接口，请检查网络后重试（%v）", netErr)
 	}
 	return "", fmt.Errorf("EdgeOne Pages 登录已失效或令牌无效，请在设置里重新登录授权，或在 EdgeOne Pages 控制台重新生成令牌（%v）", firstErr)
 }
