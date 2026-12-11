@@ -119,13 +119,12 @@ func NewAppServices(appDir string, assets embed.FS) *AppServices {
 	linkService := service.NewLinkService(linkRepo)
 	themeService := service.NewThemeService(themeRepo, appDir)
 	deployService := service.NewDeployService(settingRepo, appDir)
-	// RendererService
-	rendererService := engine.New(appDir, postRepo, themeRepo, settingRepo)
-	rendererService.SetMenuRepo(menuRepo)
-	rendererService.SetLinkRepo(linkRepo)
-	rendererService.SetTagRepo(tagRepo)
-	rendererService.SetMemoRepo(memoRepo)
-	rendererService.SetCategoryRepo(categoryRepo)
+	commentRepo := repository.NewCommentRepository(appDir)
+	rendererService := engine.NewForSite(appDir, engine.SiteRepos{
+		Post: postRepo, Theme: themeRepo, Setting: settingRepo, Menu: menuRepo, Link: linkRepo,
+		Tag: tagRepo, Memo: memoRepo, Category: categoryRepo, Comment: commentRepo,
+		SeoSetting: seoSettingRepo, CdnSetting: cdnSettingRepo, PwaSetting: pwaSettingRepo,
+	})
 	// 渲染期间的非致命问题（如主题缺分类模板走了回退）推到界面上。
 	// 只写日志的话用户永远不会知道自己的站点渲染成了什么样。
 	rendererService.SetWarningHandler(func(msg string) {
@@ -140,16 +139,9 @@ func NewAppServices(appDir string, assets embed.FS) *AppServices {
 	})
 	settingService := service.NewSettingService(appDir, settingRepo)
 	scaffoldService := service.NewScaffoldService(assets)
-	// CommentService
-	commentRepo := repository.NewCommentRepository(appDir)
 	commentService := service.NewCommentService(appDir, commentRepo, postRepo, themeRepo, settingRepo)
 	memoService := service.NewMemoService(memoRepo)
 	previewService := service.NewPreviewService(filepath.Join(appDir, "output"))
-	// Set CommentRepo on RendererService for template injection
-	rendererService.SetCommentRepo(commentRepo)
-	rendererService.SetSeoSettingRepo(seoSettingRepo)
-	rendererService.SetCdnSettingRepo(cdnSettingRepo)
-	rendererService.SetPwaSettingRepo(pwaSettingRepo)
 	cdnUploadService := service.NewCdnUploadService(cdnSettingRepo, settingRepo, appDir)
 	deployService.SetCdnUploadService(cdnUploadService)
 	deployService.SetRenderer(rendererService)

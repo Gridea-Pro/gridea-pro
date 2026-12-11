@@ -63,7 +63,15 @@ func (s *DeployService) SetCdnUploadService(cdnUpload *CdnUploadService) {
 	s.cdnUploadService = cdnUpload
 }
 
-func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
+// DeployToRemote 桌面端发布入口，进度推到界面的发布日志。
+func (s *DeployService) DeployToRemote(ctx context.Context) error {
+	return s.Deploy(ctx, func(msg string) { s.log(ctx, msg) })
+}
+
+// Deploy 渲染站点并发布到所有已启用的平台，进度逐条交给 logf。
+// 桌面端和 MCP 共用这一条流程，凭证补全、CDN 上传、内容未变跳过等行为两边必须一致。
+// logf 不能为 nil；MCP 进程没有界面，不能走 Wails 事件（拿不到界面的 ctx 会直接退出进程）。
+func (s *DeployService) Deploy(ctx context.Context, logf func(string)) (err error) {
 	// 两层 ctx 叠加：
 	// - 外层 WithCancel：暴露 cancel 给 CancelDeploy 调用（#42 / PR #93 可取消）
 	// - 内层 WithTimeout：避免 SFTP io.Copy / FTP Stor 等对 ctx 不敏感的阻塞点永久
@@ -109,12 +117,12 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 		s.notifyDeployResult(err, time.Since(startedAt), notifyPlatform, notifyDomain)
 	}()
 
-	s.log(ctx, "Starting deployment check...")
+	logf("Starting deployment check...")
 
 	// 1. Get Settings safely，并从 Keychain 补全凭证
 	setting, err := s.settingRepo.GetSetting(ctx)
 	if err != nil {
-		s.log(ctx, fmt.Sprintf("Failed to load settings: %v", err))
+		logf(fmt.Sprintf("Failed to load settings: %v", err))
 		return err
 	}
 	// 双保险：即使上游 GetSetting 未返回深拷贝，这里也再 Clone 一次，
@@ -129,36 +137,34 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 		platformsToDeploy = []string{setting.Platform}
 	}
 
-	s.log(ctx, fmt.Sprintf("Platforms to deploy: %v", platformsToDeploy))
+	logf(fmt.Sprintf("Platforms to deploy: %v", platformsToDeploy))
 
 	// 2. Render Site
 	if s.renderer != nil {
-		s.log(ctx, "Building static site...")
+		logf("Building static site...")
 		if err := s.renderer.RenderAll(ctx); err != nil {
-			s.log(ctx, fmt.Sprintf("Failed to build site: %v", err))
+			logf(fmt.Sprintf("Failed to build site: %v", err))
 			return fmt.Errorf("render site failed: %w", err)
 		}
 	} else {
-		s.log(ctx, "Warning: Renderer service not attached, skipping build.")
+		logf("Warning: Renderer service not attached, skipping build.")
 	}
 
 	// 2.5 CDN 上传媒体文件。
 	// 单文件失败不终止整组，UploadMediaForDeploy 返回 UploadResult 汇总成功 / 失败清单。
 	// 失败占比超过阈值时中止部署，避免"toast 成功、线上图片大面积 404"的隐性故障（#44）。
 	if s.cdnUploadService != nil {
-		s.log(ctx, "Uploading media files to CDN...")
-		result, err := s.cdnUploadService.UploadMediaForDeploy(ctx, s.appDir, func(msg string) {
-			s.log(ctx, msg)
-		})
+		logf("Uploading media files to CDN...")
+		result, err := s.cdnUploadService.UploadMediaForDeploy(ctx, s.appDir, logf)
 		if err != nil {
 			// CDN 配置加载失败属于致命错误：再继续走下去 result 是零值，
 			// cdnFailureAbortReason 会判定无失败而放行，最终用旧 CDN URL 上线、
 			// 新加的图片全 404。必须 fail-fast，让用户立刻看到具体错误（如 token 失效）。
-			s.log(ctx, fmt.Sprintf("❌ CDN 配置加载失败: %v", err))
+			logf(fmt.Sprintf("❌ CDN 配置加载失败: %v", err))
 			return fmt.Errorf("CDN 配置加载失败: %w", err)
 		}
 		if reason := cdnFailureAbortReason(result); reason != "" {
-			s.log(ctx, fmt.Sprintf("❌ %s，已中止部署以避免上线图片 404", reason))
+			logf(fmt.Sprintf("❌ %s，已中止部署以避免上线图片 404", reason))
 			return fmt.Errorf("CDN 上传失败率过高：%s", reason)
 		}
 	}
@@ -167,11 +173,6 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 	outputDir := filepath.Join(s.appDir, "output")
 	if _, err := os.Stat(outputDir); os.IsNotExist(err) {
 		_ = os.MkdirAll(outputDir, 0755) // Ensure it exists before Git operations if not already
-	}
-
-	// 4. Wrap log function
-	logger := func(msg string) {
-		s.log(ctx, msg)
 	}
 
 	// 5. 各平台同时部署。平台之间互不依赖，总耗时取决于最慢的一家，而不是逐个相加。
@@ -185,14 +186,14 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 		platformSetting.Platform = p
 		results[i] = deployResult{platform: p, domain: platformSetting.Domain()}
 		name := deploy.PlatformDisplayName(p)
-		plog := func(msg string) { s.log(ctx, fmt.Sprintf("[%s] %s", name, msg)) }
+		plog := func(msg string) { logf(fmt.Sprintf("[%s] %s", name, msg)) }
 		start := time.Now()
 		plog("开始部署")
 		provider := deploy.NewProvider(&platformSetting, s.knownHostsPath)
 		if deploy.UsesCNAMEFile(p) {
 			if err := deploy.PrepareCNAME(s.appDir, outputDir, &platformSetting, plog); err != nil {
 				results[i].err = err
-				s.log(ctx, fmt.Sprintf("❌ %s 部署失败: %v", name, err))
+				logf(fmt.Sprintf("❌ %s 部署失败: %v", name, err))
 				return
 			}
 		}
@@ -201,19 +202,19 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 			check = s.checkRelease(ctx, reader, &platformSetting, siteHash)
 			if check.unchanged {
 				plog("内容与线上版本一致，跳过上传")
-				s.log(ctx, fmt.Sprintf("✅ %s 无变化，已跳过（用时 %s）", name, formatDeployDuration(time.Since(start))))
+				logf(fmt.Sprintf("✅ %s 无变化，已跳过（用时 %s）", name, formatDeployDuration(time.Since(start))))
 				return
 			}
 		}
 		if err := provider.Deploy(ctx, outputDir, &platformSetting, plog); err != nil {
 			results[i].err = err
-			s.log(ctx, fmt.Sprintf("❌ %s 部署失败（用时 %s）: %v", name, formatDeployDuration(time.Since(start)), err))
+			logf(fmt.Sprintf("❌ %s 部署失败（用时 %s）: %v", name, formatDeployDuration(time.Since(start)), err))
 			return
 		}
 		if check != nil {
 			s.recordRelease(ctx, check)
 		}
-		s.log(ctx, fmt.Sprintf("✅ %s 部署成功，用时 %s", name, formatDeployDuration(time.Since(start))))
+		logf(fmt.Sprintf("✅ %s 部署成功，用时 %s", name, formatDeployDuration(time.Since(start))))
 	}
 
 	var gitIdx []int
@@ -226,8 +227,8 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 		// 没有 Git 平台时清掉以前留下的 CNAME，避免 Netlify / Vercel / SFTP 把它带上去
 		cleanSetting := setting.Clone()
 		cleanSetting.Platform = platformsToDeploy[0]
-		if err := deploy.PrepareCNAME(s.appDir, outputDir, &cleanSetting, logger); err != nil {
-			s.log(ctx, fmt.Sprintf("清理 CNAME 失败: %v", err))
+		if err := deploy.PrepareCNAME(s.appDir, outputDir, &cleanSetting, logf); err != nil {
+			logf(fmt.Sprintf("清理 CNAME 失败: %v", err))
 		}
 	}
 

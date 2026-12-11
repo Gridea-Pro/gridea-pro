@@ -126,18 +126,19 @@ Seven comment systems, each enabled with a checkbox: Gitalk, Giscus, Disqus, Val
 
 Gridea Pro includes an [MCP (Model Context Protocol)](https://modelcontextprotocol.io/) server, so AI assistants such as Claude and Cursor can manage your blog directly.
 
-**36 MCP tools** covering the whole workflow:
+**42 MCP tools** covering the whole workflow:
 
 | Area | Capabilities |
 |------|--------------|
-| Posts | List, read, create, update, delete |
-| Memos | List, create, update, delete, heatmap stats |
+| Posts | List, read, create, update, delete; cover image, pin, hide from lists, publish date, rename |
+| Images | Add local images using the same rules as the editor (image host when enabled, otherwise saved into the site and converted to WebP per your settings) |
+| Memos | List, create, update, delete, heatmap stats, rename and remove memo tags |
 | Tags / categories | Full CRUD |
 | Menus / links | Full CRUD |
 | Comments | List, reply, delete |
-| Themes | List themes, read and update theme settings |
-| Site | Read and update global settings |
-| Render & publish | Trigger rendering and publishing (publishing must be enabled explicitly) |
+| Themes | List and switch themes, read and update site info and the theme's own settings |
+| Site & settings | Global settings plus SEO, CDN, PWA, image optimization, image hosting and comment settings (tokens and passwords are shown as `***`) |
+| Render & publish | Trigger rendering; trigger publishing (must be enabled explicitly), exactly like the app's Deploy button: every enabled platform in parallel, credentials read from the system keychain, unchanged platforms skipped |
 
 **5 built-in workflow prompts**: writing assistant, turning memos into a post, content review, site health check and post translation.
 
@@ -158,7 +159,7 @@ Gridea Pro includes an [MCP (Model Context Protocol)](https://modelcontextprotoc
 ```
 
 - `command` points to the **standalone `gridea-pro-mcp` program**, which ships alongside the GUI app. On macOS it is at `/Applications/Gridea Pro.app/Contents/MacOS/gridea-pro-mcp`.
-- `SOURCE_DIR` is your Gridea Pro site directory, `~/Documents/Gridea Pro` by default.
+- `SOURCE_DIR` is your Gridea Pro site directory. It is optional: when omitted, MCP uses the site currently open in the app.
 - With `DEPLOY_ENABLED=true` the AI can trigger publishing. It is off by default.
 - MCP responses can arrive out of order; match them by JSON-RPC `id`. See [#118](https://github.com/Gridea-Pro/gridea-pro/issues/118).
 
