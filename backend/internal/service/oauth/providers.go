@@ -264,8 +264,8 @@ var (
 	// vercelIntegrationSlug 是在 Vercel Integration Console 创建时指定的 slug
 	vercelIntegrationSlug = "gridea-pro"
 	// cloudflareClientID 是 Cloudflare 后台 Manage Account > OAuth clients 里的「Gridea Pro」客户端。
-	// 走 PKCE、没有 client secret，ID 本身可以公开。客户端可见性为 private 时只有所属账号的成员能授权，
-	// 改成 public 后所有 Cloudflare 用户可用（不可撤回），ID 不变。
+	// 走 PKCE、没有 client secret，ID 本身可以公开。客户端已设为 public（不可撤回），任何 Cloudflare 用户都能授权。
+	// 公开的前提是客户端网址 gridea.pro 通过域名验证：gridea.pro 解析里的 cloudflare_oauth_client_publisher TXT 记录不要删。
 	// 回调地址在后台登记为 http://127.0.0.1:53685/oauth/callback，改端口要同步改后台登记。
 	cloudflareClientID = "dd69fcae0fc91a772bb2c0c7a87070e7"
 )
