@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"gridea-pro/backend/internal/lifecycle"
 	"gridea-pro/backend/internal/utils"
 	"gridea-pro/backend/internal/version"
 	"io"
@@ -249,7 +250,7 @@ func (f *UpdateFacade) ApplyUpdate() error {
 		go func() {
 			// 留一点时间让前端收到消息
 			time.Sleep(300 * time.Millisecond)
-			wailsRuntime.Quit(WailsContext)
+			lifecycle.RequestQuit(WailsContext)
 		}()
 	}
 	return nil
