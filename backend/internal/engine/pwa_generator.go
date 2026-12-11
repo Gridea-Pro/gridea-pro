@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 // PwaGenerator 生成 PWA 相关文件（manifest.json、sw.js、offline.html）
@@ -149,12 +148,15 @@ func (g *PwaGenerator) appendIcons(m *manifest, icons *pwaIconSet) {
 	g.logger.Info("✅ 已生成 PWA 图标集（圆角 + maskable）")
 }
 
-// RenderServiceWorker 生成 sw.js
-func (g *PwaGenerator) RenderServiceWorker(buildDir string) error {
-	cacheVersion := fmt.Sprintf("%d", time.Now().Unix())
+// serviceWorkerFile 是 sw.js 在站点里的路径。
+const serviceWorkerFile = "sw.js"
+
+// RenderServiceWorker 生成 sw.js。cacheVersion 应随站点内容变化、内容不变时保持不变：
+// 版本一变，访客的静态资源缓存就整体作废；每次生成都变的话，没改内容的发布也会让 sw.js 不同，发布无法跳过。
+func (g *PwaGenerator) RenderServiceWorker(buildDir, cacheVersion string) error {
 	swContent := strings.Replace(serviceWorkerTemplate, "__CACHE_VERSION__", cacheVersion, 1)
 
-	if err := g.manifest.WriteFile(filepath.Join(buildDir, "sw.js"), []byte(swContent), 0644); err != nil {
+	if err := g.manifest.WriteFile(filepath.Join(buildDir, serviceWorkerFile), []byte(swContent), 0644); err != nil {
 		return fmt.Errorf("写入 sw.js 失败: %w", err)
 	}
 
@@ -162,7 +164,7 @@ func (g *PwaGenerator) RenderServiceWorker(buildDir string) error {
 	return nil
 }
 
-// serviceWorkerTemplate 是 sw.js 的内容，__CACHE_VERSION__ 在生成时替换为生成时间（Unix 秒）。
+// serviceWorkerTemplate 是 sw.js 的内容，__CACHE_VERSION__ 在生成时替换为站点内容指纹。
 //
 // 页面（HTML）先等网络，但最多等 NETWORK_TIMEOUT：网络卡住时（手机刚解锁、代理还没连上）
 // 先返回缓存里的页面，网络回来后在后台更新缓存。否则从主屏幕打开 PWA 会一直白屏到网络超时（可达几十秒）。

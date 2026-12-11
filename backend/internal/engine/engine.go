@@ -454,12 +454,6 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 			}
 			return nil
 		}},
-		{"PWA ServiceWorker(sw.js)", func() error {
-			if pwaSetting.Enabled {
-				return s.pwaGenerator.RenderServiceWorker(buildDir)
-			}
-			return nil
-		}},
 		{"PWA OfflinePage(offline.html)", func() error {
 			if pwaSetting.Enabled {
 				// sw.js 的 install 事件会执行 cache.add('/offline.html')，浏览器对 404 会 reject，
@@ -507,6 +501,14 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 	themePath := filepath.Join(s.appDir, DirThemes, themeConfig.ThemeName)
 	if err := s.assetManager.BundleCSS(buildDir, themePath); err != nil {
 		s.logger.Warn("CSS bundle 失败，使用原始文件", "error", err)
+	}
+
+	// sw.js 最后生成：缓存版本号取自本次全部产物的指纹，必须等其他文件都写完。
+	if pwaSetting.Enabled {
+		if err := s.pwaGenerator.RenderServiceWorker(buildDir, s.manifest.ContentVersion(serviceWorkerFile)); err != nil {
+			s.logger.Error(fmt.Sprintf("警告：PWA ServiceWorker(sw.js)生成失败: %v", err))
+			errs = errors.Join(errs, fmt.Errorf("PWA ServiceWorker(sw.js)失败: %w", err))
+		}
 	}
 
 	// 基于 manifest diff 精确清理上次有、本次没的孤儿文件
