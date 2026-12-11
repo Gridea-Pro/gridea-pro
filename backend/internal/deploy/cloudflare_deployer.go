@@ -99,8 +99,10 @@ type cloudflareError struct {
 }
 
 func (e *cloudflareError) Error() string {
-	// 401 / 9109 / 10000：令牌无效、过期、授权被撤销，或手动令牌缺权限（10000 也用于 403）
-	if e.Status == http.StatusUnauthorized || e.hasCode(9109) || e.hasCode(10000) {
+	// 401 / 9109 / 10000：令牌无效、过期、授权被撤销，或手动令牌缺权限（10000 也用于 403）。
+	// Workers 接口拒绝时是不带错误码的 403「No access to the specified resource」，
+	// 常见于只有编辑权限却要新建 Worker（旧版授权、或令牌只授权了个别 Worker）。
+	if e.Status == http.StatusUnauthorized || e.Status == http.StatusForbidden || e.hasCode(9109) || e.hasCode(10000) {
 		return fmt.Sprintf("Cloudflare 授权已失效、令牌无效或权限不足，请在设置里重新授权，或检查 API 令牌（HTTP %d：%s）", e.Status, e.Msg)
 	}
 	if e.Msg == "" {
