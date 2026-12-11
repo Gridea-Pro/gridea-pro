@@ -236,7 +236,7 @@ func (p *ESAProvider) Deploy(ctx context.Context, outputDir string, setting *dom
 		return errors.New("没有可发布的文件，请先生成站点")
 	}
 	logger(fmt.Sprintf("正在打包 %d 个文件...", len(files)))
-	zipPath, zipSize, err := writeSiteZip(ctx, files, "assets/")
+	zipPath, zipSize, err := writeSiteZip(ctx, files, "assets/", zipNamesUTF8Flagged)
 	if err != nil {
 		return err
 	}

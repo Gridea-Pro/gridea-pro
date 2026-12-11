@@ -64,9 +64,20 @@ func hasSiteFile(files []siteFile, rel string) bool {
 	return false
 }
 
+// zipNameEncoding 决定 zip 条目是否带 UTF-8 文件名标记（通用标志位 bit 11）。
+type zipNameEncoding int
+
+const (
+	// zipNamesUTF8Flagged 非 ASCII 文件名带 UTF-8 标记，这是 zip 规范的标准做法。
+	zipNamesUTF8Flagged zipNameEncoding = iota
+	// zipNamesRawUTF8 文件名仍是 UTF-8 字节，但不打标记。EdgeOne Pages 的解压
+	// 会把带标记的非 ASCII 文件名解坏（文件在线上 404），不带标记时按原字节落盘才正确。
+	zipNamesRawUTF8
+)
+
 // writeSiteZip 把站点文件打成 zip 写到临时文件，返回路径和大小；调用方负责删除。
 // prefix 是 zip 内的目录前缀（如 ESA 要求静态资源放在 assets/ 下），可为空。
-func writeSiteZip(ctx context.Context, files []siteFile, prefix string) (string, int64, error) {
+func writeSiteZip(ctx context.Context, files []siteFile, prefix string, names zipNameEncoding) (string, int64, error) {
 	tmp, err := os.CreateTemp("", "gridea-site-*.zip")
 	if err != nil {
 		return "", 0, fmt.Errorf("创建临时压缩包失败: %w", err)
@@ -83,7 +94,12 @@ func writeSiteZip(ctx context.Context, files []siteFile, prefix string) (string,
 		if err := ctx.Err(); err != nil {
 			return fail(err)
 		}
-		w, err := zw.CreateHeader(&zip.FileHeader{Name: prefix + f.Rel, Method: zip.Deflate, Modified: time.Now()})
+		w, err := zw.CreateHeader(&zip.FileHeader{
+			Name:     prefix + f.Rel,
+			Method:   zip.Deflate,
+			Modified: time.Now(),
+			NonUTF8:  names == zipNamesRawUTF8,
+		})
 		if err != nil {
 			return fail(fmt.Errorf("压缩 %s 失败: %w", f.Rel, err))
 		}
