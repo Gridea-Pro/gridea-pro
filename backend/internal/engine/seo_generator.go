@@ -119,9 +119,10 @@ func (g *SeoGenerator) RenderRSS(buildDir string, data *template.TemplateData) e
 		g.logger.Error("警告：未配置域名，RSS (feed.xml) 中的链接可能无效")
 	}
 
-	lastBuild := time.Now().Format(time.RFC1123Z)
-	if len(data.Posts) > 0 {
-		lastBuild = data.Posts[0].UpdatedAt.Format(time.RFC1123Z)
+	// 与 sitemap 同理取内容的修改时间，不取生成时间；没有文章时不写
+	lastBuild := ""
+	if t := latestPostUpdate(getVisiblePosts(data.Posts)); !t.IsZero() {
+		lastBuild = t.Format(time.RFC1123Z)
 	}
 
 	language := data.ThemeConfig.Language
@@ -231,7 +232,10 @@ func (g *SeoGenerator) RenderSitemap(buildDir string, data *template.TemplateDat
 		g.logger.Error("警告：未配置域名，Sitemap (sitemap.xml) 中的链接可能无效")
 	}
 
-	nowDate := time.Now().Format("2006-01-02T15:04:05-07:00")
+	// lastmod 取内容自身的修改时间而不是生成时间：内容没变时 sitemap.xml 逐字节不变，
+	// 发布才能识别出「无变化」而跳过上传；搜索引擎也只该看到真实的修改时间。
+	listPosts := getVisiblePosts(data.Posts)
+	siteLastMod := latestPostLastMod(listPosts)
 
 	urlset := sitemapURLSet{
 		Xmlns:   "http://www.sitemaps.org/schemas/sitemap/0.9",
@@ -241,13 +245,12 @@ func (g *SeoGenerator) RenderSitemap(buildDir string, data *template.TemplateDat
 	// 1. 首页
 	urlset.Urls = append(urlset.Urls, sitemapURL{
 		Loc:        safeUrl(domainUrl + "/"),
-		LastMod:    nowDate,
+		LastMod:    siteLastMod,
 		ChangeFreq: "daily",
 		Priority:   "1.0",
 	})
 
 	// 2. 文章页
-	listPosts := getVisiblePosts(data.Posts)
 	for _, post := range listPosts {
 		link := domainUrl + post.Link
 		if domainUrl == "" {
@@ -279,7 +282,7 @@ func (g *SeoGenerator) RenderSitemap(buildDir string, data *template.TemplateDat
 	postPath := blogListPath(data.ThemeConfig.PostPath)
 	urlset.Urls = append(urlset.Urls, sitemapURL{
 		Loc:        safeUrl(domainUrl + "/" + postPath + "/"),
-		LastMod:    nowDate,
+		LastMod:    siteLastMod,
 		ChangeFreq: "daily",
 		Priority:   "0.7",
 	})
@@ -292,7 +295,7 @@ func (g *SeoGenerator) RenderSitemap(buildDir string, data *template.TemplateDat
 		}
 		urlset.Urls = append(urlset.Urls, sitemapURL{
 			Loc:        safeUrl(domainUrl + "/" + memosPath + "/"),
-			LastMod:    nowDate,
+			LastMod:    latestMemoLastMod(data.Memos),
 			ChangeFreq: "daily",
 			Priority:   "0.6",
 		})
@@ -305,7 +308,7 @@ func (g *SeoGenerator) RenderSitemap(buildDir string, data *template.TemplateDat
 	}
 	urlset.Urls = append(urlset.Urls, sitemapURL{
 		Loc:        safeUrl(domainUrl + "/" + tagsPath + "/"),
-		LastMod:    nowDate,
+		LastMod:    siteLastMod,
 		ChangeFreq: "weekly",
 		Priority:   "0.5",
 	})
@@ -313,7 +316,7 @@ func (g *SeoGenerator) RenderSitemap(buildDir string, data *template.TemplateDat
 	// 6. 归档页
 	urlset.Urls = append(urlset.Urls, sitemapURL{
 		Loc:        safeUrl(domainUrl + "/" + DefaultArchivesPath + "/"),
-		LastMod:    nowDate,
+		LastMod:    siteLastMod,
 		ChangeFreq: "monthly",
 		Priority:   "0.5",
 	})
@@ -322,7 +325,7 @@ func (g *SeoGenerator) RenderSitemap(buildDir string, data *template.TemplateDat
 	for _, slug := range data.ThemePages {
 		urlset.Urls = append(urlset.Urls, sitemapURL{
 			Loc:        safeUrl(domainUrl + "/" + slug + "/"),
-			LastMod:    nowDate,
+			LastMod:    siteLastMod,
 			ChangeFreq: "weekly",
 			Priority:   "0.6",
 		})
@@ -332,7 +335,7 @@ func (g *SeoGenerator) RenderSitemap(buildDir string, data *template.TemplateDat
 	for _, tag := range data.Tags {
 		urlset.Urls = append(urlset.Urls, sitemapURL{
 			Loc:        safeUrl(domainUrl + tag.Link),
-			LastMod:    nowDate,
+			LastMod:    siteLastMod,
 			ChangeFreq: "weekly",
 			Priority:   "0.4",
 		})
@@ -345,14 +348,14 @@ func (g *SeoGenerator) RenderSitemap(buildDir string, data *template.TemplateDat
 		categoriesPath := categoriesPathOf(data.ThemeConfig.CategoriesPath)
 		urlset.Urls = append(urlset.Urls, sitemapURL{
 			Loc:        safeUrl(domainUrl + "/" + categoriesPath + "/"),
-			LastMod:    nowDate,
+			LastMod:    siteLastMod,
 			ChangeFreq: "weekly",
 			Priority:   "0.5",
 		})
 		for _, cat := range data.Categories {
 			urlset.Urls = append(urlset.Urls, sitemapURL{
 				Loc:        safeUrl(domainUrl + cat.Link),
-				LastMod:    nowDate,
+				LastMod:    siteLastMod,
 				ChangeFreq: "weekly",
 				Priority:   "0.4",
 			})
@@ -366,7 +369,7 @@ func (g *SeoGenerator) RenderSitemap(buildDir string, data *template.TemplateDat
 	}
 	urlset.Urls = append(urlset.Urls, sitemapURL{
 		Loc:        safeUrl(domainUrl + "/" + linkPath + "/"),
-		LastMod:    nowDate,
+		LastMod:    siteLastMod,
 		ChangeFreq: "monthly",
 		Priority:   "0.3",
 	})
@@ -380,4 +383,34 @@ func (g *SeoGenerator) RenderSitemap(buildDir string, data *template.TemplateDat
 
 	g.logger.Info(fmt.Sprintf("✅ Sitemap (sitemap.xml) 生成成功 (%d 个链接)", len(urlset.Urls)))
 	return g.manifest.WriteFile(filepath.Join(buildDir, "sitemap.xml"), finalOutput, 0644)
+}
+
+// latestPostLastMod 返回列表中最近一次修改的时间（sitemap 的 W3C 格式）；没有文章时返回空，不写 lastmod。
+func latestPostLastMod(posts []template.PostView) string {
+	latest := latestPostUpdate(posts)
+	if latest.IsZero() {
+		return ""
+	}
+	return latest.Format("2006-01-02T15:04:05-07:00")
+}
+
+func latestPostUpdate(posts []template.PostView) time.Time {
+	var latest time.Time
+	for _, p := range posts {
+		if p.UpdatedAt.After(latest) {
+			latest = p.UpdatedAt
+		}
+	}
+	return latest
+}
+
+// latestMemoLastMod 返回最新一条闪念的日期（YYYY-MM-DD，W3C 格式允许只写日期）。
+func latestMemoLastMod(memos []template.MemoView) string {
+	latest := ""
+	for _, m := range memos {
+		if m.CreatedAtISO > latest {
+			latest = m.CreatedAtISO
+		}
+	}
+	return latest
 }

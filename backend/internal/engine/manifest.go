@@ -231,6 +231,28 @@ func (m *RenderManifest) Files() map[string]FileEntry {
 	return out
 }
 
+// ContentVersion 返回本次已记录产物的内容指纹（16 位十六进制），exclude 中的文件不计入。
+// 只看文件路径与内容，与生成时间无关：同样的内容总得到同样的结果。
+func (m *RenderManifest) ContentVersion(exclude ...string) string {
+	files := m.Files()
+	skip := make(map[string]bool, len(exclude))
+	for _, e := range exclude {
+		skip[e] = true
+	}
+	rels := make([]string, 0, len(files))
+	for rel := range files {
+		if !skip[rel] {
+			rels = append(rels, rel)
+		}
+	}
+	sort.Strings(rels)
+	h := sha256.New()
+	for _, rel := range rels {
+		fmt.Fprintf(h, "%s\x00%s\n", rel, files[rel].SHA)
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))[:16]
+}
+
 // Save 将 manifest 持久化到 appDir/.render-manifest.json
 func (m *RenderManifest) Save(appDir string) error {
 	payload := manifestPayload{

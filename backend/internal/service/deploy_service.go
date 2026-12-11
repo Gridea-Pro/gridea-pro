@@ -178,6 +178,8 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 	// 例外：GitHub / Coding 这类 Git 发布方式要往 output 里写各自的 CNAME 文件，
 	// 它们之间仍按顺序执行；其他平台不读 CNAME 文件（collectSiteFiles 会跳过），不受影响。
 	results := make([]deployResult, len(platformsToDeploy))
+	// 站点内容指纹各平台共用，只在有平台需要时算一次
+	siteHash := sync.OnceValues(func() (string, error) { return deploy.SiteContentHash(outputDir) })
 	runOne := func(i int, p string) {
 		platformSetting := setting.Clone()
 		platformSetting.Platform = p
@@ -194,10 +196,22 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 				return
 			}
 		}
+		var check *releaseCheck
+		if reader, ok := provider.(deploy.LiveReleaseReader); ok {
+			check = s.checkRelease(ctx, reader, &platformSetting, siteHash)
+			if check.unchanged {
+				plog("内容与线上版本一致，跳过上传")
+				s.log(ctx, fmt.Sprintf("✅ %s 无变化，已跳过（用时 %s）", name, formatDeployDuration(time.Since(start))))
+				return
+			}
+		}
 		if err := provider.Deploy(ctx, outputDir, &platformSetting, plog); err != nil {
 			results[i].err = err
 			s.log(ctx, fmt.Sprintf("❌ %s 部署失败（用时 %s）: %v", name, formatDeployDuration(time.Since(start)), err))
 			return
+		}
+		if check != nil {
+			s.recordRelease(ctx, check)
 		}
 		s.log(ctx, fmt.Sprintf("✅ %s 部署成功，用时 %s", name, formatDeployDuration(time.Since(start))))
 	}
@@ -371,3 +385,46 @@ type CdnUploadResultShape interface {
 // 同一个 service 包内引用，不需要暴露到 domain 层。
 func (r UploadResult) GetTotal() int                { return r.Total }
 func (r UploadResult) GetFailures() []UploadFailure { return r.Failures }
+
+// releaseCheck 是一次「内容是否已在线上」的判断结果，发布成功后用它记下新的线上版本。
+type releaseCheck struct {
+	reader      deploy.LiveReleaseReader
+	setting     *domain.Setting
+	fingerprint string // 为空表示无法判断（读不到指纹或平台状态），本次照常发布且不记录
+	unchanged   bool
+}
+
+// releaseLookupTimeout 限制读取平台线上版本的耗时：判断不出来就照常发布，不能因此拖慢发布。
+const releaseLookupTimeout = 30 * time.Second
+
+// checkRelease 判断这次要发布的内容是否已经是该平台的线上版本。任何一步出错都按「有变化」处理。
+func (s *DeployService) checkRelease(ctx context.Context, reader deploy.LiveReleaseReader, setting *domain.Setting, siteHash func() (string, error)) *releaseCheck {
+	c := &releaseCheck{reader: reader, setting: setting}
+	hash, err := siteHash()
+	if err != nil {
+		return c
+	}
+	c.fingerprint = deploy.ReleaseFingerprint(hash, setting)
+	lookupCtx, cancel := context.WithTimeout(ctx, releaseLookupTimeout)
+	defer cancel()
+	target, liveID, err := reader.LiveRelease(lookupCtx, setting)
+	if err != nil || target == "" {
+		return c
+	}
+	c.unchanged = deploy.LoadReleaseRecord(s.appDir, target).Matches(c.fingerprint, liveID)
+	return c
+}
+
+// recordRelease 发布成功后读回平台的线上版本编号并记下来，供下次判断。读不到就不记，下次照常发布。
+func (s *DeployService) recordRelease(ctx context.Context, c *releaseCheck) {
+	if c.fingerprint == "" {
+		return
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, releaseLookupTimeout)
+	defer cancel()
+	target, liveID, err := c.reader.LiveRelease(lookupCtx, c.setting)
+	if err != nil || target == "" || liveID == "" {
+		return
+	}
+	_ = deploy.SaveReleaseRecord(s.appDir, deploy.ReleaseRecord{Target: target, Fingerprint: c.fingerprint, ReleaseID: liveID})
+}

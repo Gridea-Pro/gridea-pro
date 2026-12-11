@@ -166,7 +166,7 @@ func TestServiceWorkerTemplateSyntax(t *testing.T) {
 	buildDir := t.TempDir()
 	g := NewPwaGenerator(t.TempDir())
 	g.SetManifest(NewRenderManifest(buildDir))
-	if err := g.RenderServiceWorker(buildDir); err != nil {
+	if err := g.RenderServiceWorker(buildDir, "0123456789abcdef"); err != nil {
 		t.Fatal(err)
 	}
 	out, err := exec.Command(node, "--check", filepath.Join(buildDir, "sw.js")).CombinedOutput()

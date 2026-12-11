@@ -54,7 +54,7 @@ type rssChannel struct {
 	Description   string      `xml:"description"`
 	Language      string      `xml:"language"`
 	Generator     string      `xml:"generator"`
-	LastBuildDate string      `xml:"lastBuildDate"`
+	LastBuildDate string      `xml:"lastBuildDate,omitempty"`
 	AtomLink      rssAtomLink `xml:"atom:link"`
 	Items         []rssItem   `xml:"item"`
 }
@@ -77,7 +77,7 @@ type sitemapImage struct {
 type sitemapURL struct {
 	XMLName    xml.Name      `xml:"url"`
 	Loc        string        `xml:"loc"`
-	LastMod    string        `xml:"lastmod"`
+	LastMod    string        `xml:"lastmod,omitempty"`
 	ChangeFreq string        `xml:"changefreq,omitempty"`
 	Priority   string        `xml:"priority,omitempty"`
 	Image      *sitemapImage `xml:"image:image,omitempty"`

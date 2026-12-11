@@ -27,6 +27,7 @@ type fakeEdgeOne struct {
 	zipUTF8Flags  int
 	deployStatus  []string // 依次返回的部署状态
 	createdParams map[string]any
+	deployments   []map[string]any // 设置后 DescribePagesDeployments 直接返回它
 }
 
 func (f *fakeEdgeOne) apiHandler(t *testing.T, accept bool) http.HandlerFunc {
@@ -60,6 +61,10 @@ func (f *fakeEdgeOne) apiHandler(t *testing.T, accept bool) http.HandlerFunc {
 		case "CreatePagesDeployment":
 			reply(map[string]any{"DeploymentId": "dep-1"})
 		case "DescribePagesDeployments":
+			if f.deployments != nil {
+				reply(map[string]any{"Deployments": f.deployments})
+				return
+			}
 			st := f.deployStatus[0]
 			if len(f.deployStatus) > 1 {
 				f.deployStatus = f.deployStatus[1:]
