@@ -39,3 +39,31 @@ func TestWriteSiteZipNameEncoding(t *testing.T) {
 		_ = os.Remove(path)
 	}
 }
+
+func TestCollectSiteFilesSkipsRootCNAMEOnly(t *testing.T) {
+	site := writeSite(t, map[string]string{
+		"index.html":      "home",
+		"CNAME":           "example.com",
+		"docs/CNAME":      "nested is kept",
+		".git/HEAD":       "ref",
+		".DS_Store":       "x",
+		"assets/site.css": "body{}",
+	})
+	files, err := collectSiteFiles(site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range files {
+		got = append(got, f.Rel)
+	}
+	want := map[string]bool{"index.html": true, "docs/CNAME": true, "assets/site.css": true}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for _, g := range got {
+		if !want[g] {
+			t.Fatalf("不该上传 %s（全部：%v）", g, got)
+		}
+	}
+}
