@@ -450,7 +450,7 @@
               </div>
               <template #hint>
                 {{ t('settings.network.esaAccessKeyHint') }}
-                <a class="text-primary/70 hover:text-primary cursor-pointer" @click="BrowserOpenURL('https://ram.console.aliyun.com/users')">{{ t('settings.network.openConsole') }}</a>
+                <a class="text-primary/70 hover:text-primary cursor-pointer" @click="BrowserOpenURL(esaGuideURL)">{{ t('settings.network.viewSetupGuide') }}</a>
               </template>
             </FormField>
             <FormField :label="t('settings.network.customDomain')">
@@ -682,9 +682,9 @@ const platforms = computed(() => [
   { id: 'github', name: 'GitHub Pages', color: '#24292f', icon: GitHubIcon, hasOAuth: true, profileUrl: 'https://github.com/', description: t('settings.network.githubDesc') },
   { id: 'netlify', name: 'Netlify', color: '#00c7b7', icon: NetlifyIcon, hasOAuth: true, profileUrl: '', description: t('settings.network.netlifyDesc') },
   { id: 'vercel', name: 'Vercel', color: '#000000', icon: VercelIcon, hasOAuth: true, profileUrl: 'https://vercel.com/', description: t('settings.network.vercelDesc') },
-  { id: 'cloudflare', name: 'Cloudflare', color: '#f38020', icon: CloudflareIcon, hasOAuth: false, profileUrl: '', description: t('settings.network.cloudflareDesc') },
+  { id: 'cloudflare', name: 'Cloudflare', color: '#f38020', icon: CloudflareIcon, hasOAuth: true, profileUrl: '', description: t('settings.network.cloudflareDesc') },
   { id: 'esa', name: 'ESA Pages', color: '#ff6a00', icon: ESAIcon, hasOAuth: false, profileUrl: '', description: t('settings.network.esaDesc') },
-  { id: 'edgeone', name: 'EdgeOne Pages', color: '#0052d9', icon: EdgeOneIcon, hasOAuth: false, profileUrl: '', description: t('settings.network.edgeoneDesc') },
+  { id: 'edgeone', name: 'EdgeOne Pages', color: '#0052d9', icon: EdgeOneIcon, hasOAuth: true, profileUrl: '', description: t('settings.network.edgeoneDesc') },
   { id: 'coding', name: 'Coding Pages', color: '#0066ff', icon: CodingIcon, hasOAuth: false, profileUrl: '', description: t('settings.network.codingDesc') },
   { id: 'sftp', name: 'SFTP / FTP', color: '#5856d6', icon: ServerIcon, hasOAuth: false, profileUrl: '', description: t('settings.network.sftpDesc') },
 ])
@@ -737,6 +737,9 @@ const drawerForm = reactive<Record<string, any>>({
 // ── 计算属性 ──────────────────────────────────────────────────────────────
 
 // EdgeOne 中国站与国际站的控制台不同，按界面语言给出入口
+// 阿里云不对第三方开放授权登录，只能手动填 AccessKey；创建步骤与所需权限写在官网文档里
+const esaGuideURL = 'https://gridea.pro/docs/deployment/esa/'
+
 const edgeoneConsoleURL = computed(() => locale.value.startsWith('zh')
   ? 'https://console.cloud.tencent.com/edgeone/pages?tab=settings'
   : 'https://console.tencentcloud.com/edgeone/pages?tab=settings')
@@ -815,14 +818,18 @@ const oauthTimeouts = ref<Record<string, any>>({})
 
 async function handleOAuth(platformId: string) {
   oauthLoading.value[platformId] = true
-  // 60 秒超时自动取消
+  // 3 分钟超时自动取消：首次登录要输密码、扫码或处理浏览器权限提示，60 秒常常不够
   if (oauthTimeouts.value[platformId]) clearTimeout(oauthTimeouts.value[platformId])
   oauthTimeouts.value[platformId] = setTimeout(() => {
     if (oauthLoading.value[platformId]) {
       handleCancelOAuth(platformId)
       toast.info(t('settings.network.authTimeout'))
     }
-  }, 60000)
+  }, 180000)
+  // EdgeOne 登录页要把结果传回本机，浏览器会询问是否允许访问本地网络
+  if (platformId === 'edgeone') {
+    toast.info(t('settings.network.edgeoneLoginNetworkHint'), 10000)
+  }
 
   try {
     await StartOAuthFlow(platformId, locale.value)

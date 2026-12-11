@@ -185,7 +185,7 @@ func (p *EdgeOneProvider) resolveBase(ctx context.Context, token string) (string
 			firstErr = err
 		}
 	}
-	return "", fmt.Errorf("EdgeOne Pages API 令牌无效或已过期，请在 EdgeOne Pages 控制台重新生成（%v）", firstErr)
+	return "", fmt.Errorf("EdgeOne Pages 登录已失效或令牌无效，请在设置里重新登录授权，或在 EdgeOne Pages 控制台重新生成令牌（%v）", firstErr)
 }
 
 type edgeoneProject struct {
