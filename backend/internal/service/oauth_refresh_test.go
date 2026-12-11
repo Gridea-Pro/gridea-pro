@@ -216,6 +216,7 @@ func TestEdgeOneLoginHandler(t *testing.T) {
 	if meta := cm.GetPlatformMeta("edgeone"); meta.ConnectedVia != "oauth" || meta.Username != "ws" {
 		t.Fatalf("元信息不对: %+v", meta)
 	}
+	<-h.notifyDone
 	if len(events) != 1 || events[0] != "oauth:success" {
 		t.Fatalf("应通知前端一次成功，实际 %v", events)
 	}
