@@ -153,7 +153,7 @@ func (p *CloudflareProvider) call(ctx context.Context, method, apiPath, token st
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	return decodeCloudflare(resp, out)
 }
 
@@ -324,7 +324,7 @@ func (p *CloudflareProvider) Deploy(ctx context.Context, outputDir string, setti
 		}
 	}
 	if completionJWT == "" {
-		return errors.New("Cloudflare 没有返回上传完成凭证，请重试")
+		return errors.New("没有收到 Cloudflare 的上传完成凭证，请重试")
 	}
 
 	// 3. 发布只含静态资源的 Worker
@@ -397,7 +397,7 @@ func (p *CloudflareProvider) uploadBucket(ctx context.Context, accountID, upload
 	for _, h := range hashes {
 		f, ok := byHash[h]
 		if !ok {
-			return "", fmt.Errorf("Cloudflare 要求上传未知内容 %s", h)
+			return "", fmt.Errorf("上传时 Cloudflare 要求了未知内容 %s", h)
 		}
 		content, err := os.ReadFile(f.Abs)
 		if err != nil {
@@ -439,7 +439,7 @@ func (p *CloudflareProvider) uploadBucket(ctx context.Context, accountID, upload
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var res struct {
 		JWT string `json:"jwt"`
 	}
@@ -488,7 +488,7 @@ func (p *CloudflareProvider) putWorker(ctx context.Context, accountID string, cf
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	return decodeCloudflare(resp, nil)
 }
 

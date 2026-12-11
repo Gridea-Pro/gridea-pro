@@ -248,7 +248,7 @@ func (m *RenderManifest) ContentVersion(exclude ...string) string {
 	sort.Strings(rels)
 	h := sha256.New()
 	for _, rel := range rels {
-		fmt.Fprintf(h, "%s\x00%s\n", rel, files[rel].SHA)
+		_, _ = fmt.Fprintf(h, "%s\x00%s\n", rel, files[rel].SHA)
 	}
 	return fmt.Sprintf("%x", h.Sum(nil))[:16]
 }

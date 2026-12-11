@@ -240,7 +240,7 @@ func (p *ESAProvider) Deploy(ctx context.Context, outputDir string, setting *dom
 	if err != nil {
 		return err
 	}
-	defer os.Remove(zipPath)
+	defer func() { _ = os.Remove(zipPath) }()
 	logger(fmt.Sprintf("压缩包大小: %s", formatBytes(zipSize)))
 
 	// 创建版本并拿到上传凭证
@@ -379,7 +379,7 @@ func (p *ESAProvider) uploadToOSS(ctx context.Context, target string, fields map
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusCreated {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return fmt.Errorf("OSS 返回 HTTP %d：%s", resp.StatusCode, strings.TrimSpace(string(raw)))

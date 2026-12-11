@@ -48,15 +48,15 @@ func TestCloudflareTokenRefreshedBeforeExpiry(t *testing.T) {
 	var calls atomic.Int32
 	withCloudflareTokenURL(t, func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		r.ParseForm()
+		_ = r.ParseForm()
 		if r.PostForm.Get("refresh_token") != "r1" {
 			t.Errorf("应使用已保存的刷新令牌，实际 %q", r.PostForm.Get("refresh_token"))
 		}
-		w.Write([]byte(`{"access_token":"a2","refresh_token":"r2","expires_in":3600}`))
+		_, _ = w.Write([]byte(`{"access_token":"a2","refresh_token":"r2","expires_in":3600}`))
 	})
-	cred.Set("cloudflare:token", "a1")
-	cred.Set("cloudflare:"+oauthRefreshField, "r1")
-	cm.SavePlatformMeta("cloudflare", config.PlatformMeta{ConnectedVia: "oauth", Username: "u", TokenExpiresAt: time.Now().Add(2 * time.Minute).Unix()})
+	mustOK(t, cred.Set("cloudflare:token", "a1"))
+	mustOK(t, cred.Set("cloudflare:"+oauthRefreshField, "r1"))
+	mustOK(t, cm.SavePlatformMeta("cloudflare", config.PlatformMeta{ConnectedVia: "oauth", Username: "u", TokenExpiresAt: time.Now().Add(2 * time.Minute).Unix()}))
 
 	if got := svc.GetCredential("cloudflare", "token"); got != "a2" {
 		t.Fatalf("快过期时应先续期，拿到 %q", got)
@@ -80,11 +80,11 @@ func TestCloudflareRefreshInvalidGrantStopsRetrying(t *testing.T) {
 	withCloudflareTokenURL(t, func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte(`{"error":"invalid_grant"}`))
+		_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
 	})
-	cred.Set("cloudflare:token", "a1")
-	cred.Set("cloudflare:"+oauthRefreshField, "r1")
-	cm.SavePlatformMeta("cloudflare", config.PlatformMeta{ConnectedVia: "oauth", TokenExpiresAt: time.Now().Add(-time.Minute).Unix()})
+	mustOK(t, cred.Set("cloudflare:token", "a1"))
+	mustOK(t, cred.Set("cloudflare:"+oauthRefreshField, "r1"))
+	mustOK(t, cm.SavePlatformMeta("cloudflare", config.PlatformMeta{ConnectedVia: "oauth", TokenExpiresAt: time.Now().Add(-time.Minute).Unix()}))
 
 	if got := svc.GetCredential("cloudflare", "token"); got != "a1" {
 		t.Fatalf("续期失败应保留旧令牌，拿到 %q", got)
@@ -103,18 +103,18 @@ func TestCloudflareRefreshInvalidGrantStopsRetrying(t *testing.T) {
 
 func TestManualTokenOverridesOAuth(t *testing.T) {
 	svc, cred, cm := newTestOAuthService(t)
-	cred.Set("cloudflare:token", "a1")
-	cred.Set("cloudflare:"+oauthRefreshField, "r1")
-	cm.SavePlatformMeta("cloudflare", config.PlatformMeta{ConnectedVia: "oauth", TokenExpiresAt: time.Now().Add(time.Hour).Unix()})
+	mustOK(t, cred.Set("cloudflare:token", "a1"))
+	mustOK(t, cred.Set("cloudflare:"+oauthRefreshField, "r1"))
+	mustOK(t, cm.SavePlatformMeta("cloudflare", config.PlatformMeta{ConnectedVia: "oauth", TokenExpiresAt: time.Now().Add(time.Hour).Unix()}))
 
 	// 回传同一个令牌（保存其他字段时）不改变授权连接
-	svc.SaveManualCredentials(context.Background(), "cloudflare", map[string]string{"token": "a1"})
+	mustOK(t, svc.SaveManualCredentials(context.Background(), "cloudflare", map[string]string{"token": "a1"}))
 	if cm.GetPlatformMeta("cloudflare").ConnectedVia != "oauth" || !cred.Has("cloudflare:"+oauthRefreshField) {
 		t.Fatal("同一令牌不应降级为手动配置")
 	}
 
 	// 手填新令牌：改为手动配置并停掉续期，避免续期覆盖手填的令牌
-	svc.SaveManualCredentials(context.Background(), "cloudflare", map[string]string{"token": "manual"})
+	mustOK(t, svc.SaveManualCredentials(context.Background(), "cloudflare", map[string]string{"token": "manual"}))
 	meta := cm.GetPlatformMeta("cloudflare")
 	if meta.ConnectedVia != "manual" || meta.TokenExpiresAt != 0 {
 		t.Fatalf("手填新令牌后应为手动配置: %+v", meta)
@@ -128,7 +128,7 @@ func TestRevokeClearsRefreshToken(t *testing.T) {
 	svc, cred, cm := newTestOAuthService(t)
 	var revoked atomic.Value
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.ParseForm()
+		_ = r.ParseForm()
 		revoked.Store(r.PostForm.Get("token"))
 	}))
 	defer srv.Close()
@@ -137,9 +137,9 @@ func TestRevokeClearsRefreshToken(t *testing.T) {
 	p.RevokeURL = srv.URL
 	defer func() { p.RevokeURL = old }()
 
-	cred.Set("cloudflare:token", "a1")
-	cred.Set("cloudflare:"+oauthRefreshField, "r1")
-	cm.SavePlatformMeta("cloudflare", config.PlatformMeta{ConnectedVia: "oauth"})
+	mustOK(t, cred.Set("cloudflare:token", "a1"))
+	mustOK(t, cred.Set("cloudflare:"+oauthRefreshField, "r1"))
+	mustOK(t, cm.SavePlatformMeta("cloudflare", config.PlatformMeta{ConnectedVia: "oauth"}))
 
 	if err := svc.RevokeToken(context.Background(), "cloudflare"); err != nil {
 		t.Fatal(err)
@@ -203,7 +203,7 @@ func TestEdgeOneLoginHandler(t *testing.T) {
 
 	rec = do(http.MethodPost, "https://edgeone.cloud.tencent.com", `{"token":"temp","state":"st","region":"global","loginType":"tencent"}`, map[string]string{"Content-Type": "application/json"})
 	var resp map[string]any
-	json.Unmarshal(rec.Body.Bytes(), &resp)
+	mustOK(t, json.Unmarshal(rec.Body.Bytes(), &resp))
 	if rec.Code != http.StatusOK || resp["success"] != true {
 		t.Fatalf("正常回传应成功: %d %s", rec.Code, rec.Body.String())
 	}
@@ -225,5 +225,13 @@ func TestEdgeOneLoginHandler(t *testing.T) {
 	do(http.MethodPost, "https://edgeone.cloud.tencent.com", `{"token":"temp2","state":"st"}`, map[string]string{"Content-Type": "application/json"})
 	if len(events) != 1 {
 		t.Fatalf("重复回传不应再次处理: %v", events)
+	}
+}
+
+// mustOK 准备测试数据的步骤失败时直接终止，免得后面的断言在错误前提下误报。
+func mustOK(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
 	}
 }

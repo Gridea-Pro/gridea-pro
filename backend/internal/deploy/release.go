@@ -79,7 +79,7 @@ func SiteContentHash(outputDir string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		fmt.Fprintf(h, "%s\x00%d\x00%x\n", f.Rel, f.Size, sum)
+		_, _ = fmt.Fprintf(h, "%s\x00%d\x00%x\n", f.Rel, f.Size, sum)
 	}
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
@@ -88,7 +88,7 @@ func SiteContentHash(outputDir string) (string, error) {
 // 自定义域名变了要重新绑定，即使文件没变也不能跳过。
 func ReleaseFingerprint(contentHash string, setting *domain.Setting) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "%s\x00cname=%s\x00domain=%s", contentHash,
+	_, _ = fmt.Fprintf(h, "%s\x00cname=%s\x00domain=%s", contentHash,
 		strings.TrimSpace(setting.CNAME()), strings.TrimSpace(setting.Domain()))
 	return fmt.Sprintf("%x", h.Sum(nil))
 }
@@ -98,7 +98,7 @@ func fileSHA256(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
 		return nil, err

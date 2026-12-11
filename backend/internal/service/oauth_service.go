@@ -115,7 +115,7 @@ func (s *OAuthService) StartOAuthFlow(ctx context.Context, providerID, lang stri
 	verifier := ""
 	if p.PKCE {
 		if verifier, err = oauth.NewPKCEVerifier(); err != nil {
-			listener.Close()
+			_ = listener.Close()
 			return err
 		}
 	}

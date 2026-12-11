@@ -137,7 +137,7 @@ func (p *Provider) Revoke(client *http.Client, token, tokenTypeHint string) erro
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 {
 		return fmt.Errorf("revoke 返回 HTTP %d", resp.StatusCode)
 	}
@@ -396,7 +396,7 @@ func init() {
 						LastName  string `json:"last_name"`
 					} `json:"result"`
 				}
-				json.Unmarshal(body, &v)
+				_ = json.Unmarshal(body, &v) // 读不出名字时退回邮箱或留空，不影响授权
 				name := strings.TrimSpace(v.Result.FirstName + " " + v.Result.LastName)
 				if name == "" {
 					name = v.Result.Email
