@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"gridea-pro/backend/internal/domain"
 	"gridea-pro/backend/internal/service"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -16,7 +18,7 @@ import (
 
 // List Posts
 func listPostsTool() mcp.Tool {
-	return mcp.NewTool("list_posts", mcp.WithDescription("List all posts with metadata"))
+	return mcp.NewTool("list_posts", mcp.WithDescription("List all posts with metadata (no content). Use get_post for the full content."))
 }
 
 func listPostsHandler(s *service.PostService) server.ToolHandlerFunc {
@@ -26,16 +28,20 @@ func listPostsHandler(s *service.PostService) server.ToolHandlerFunc {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to load posts: %v", err)), nil
 		}
 
-		// Simplify output to save tokens, or return full? Let's return full for now but maybe trim content
-		// Actually, standard list should probably be metadata only
-		var simplified []map[string]interface{}
+		simplified := make([]map[string]interface{}, 0, len(posts))
 		for _, p := range posts {
 			simplified = append(simplified, map[string]interface{}{
-				"fileName":  p.FileName,
-				"title":     p.Title,
-				"date":      p.CreatedAt,
-				"tags":      p.Tags,
-				"published": p.Published,
+				"fileName":     p.FileName,
+				"title":        p.Title,
+				"date":         p.CreatedAt,
+				"updatedAt":    p.UpdatedAt,
+				"tags":         p.Tags,
+				"categories":   p.Categories,
+				"description":  p.Description,
+				"published":    p.Published,
+				"isTop":        p.IsTop,
+				"hideInList":   p.HideInList,
+				"featureImage": p.Feature,
 			})
 		}
 
@@ -68,18 +74,23 @@ func getPostHandler(s *service.PostService) server.ToolHandlerFunc {
 	}
 }
 
+const featureImageDesc = "Cover image: an http(s) URL, a site path returned by upload_image (e.g. /post-images/x.webp), or an absolute path to a local image file (copied into the site, converted to WebP when image optimization is on)"
+
 // Create Post
 func createPostTool() mcp.Tool {
 	return mcp.NewTool("create_post",
-		mcp.WithDescription("Create a new post"),
+		mcp.WithDescription("Create a new post. Fails if a post with the same filename already exists (use update_post to change it)."),
 		mcp.WithString("title", mcp.Description("Post title"), mcp.Required()),
-		mcp.WithString("content", mcp.Description("Post markdown content"), mcp.Required()),
+		mcp.WithString("content", mcp.Description("Post markdown content. For images, call upload_image first and use the returned URL."), mcp.Required()),
 		mcp.WithString("date", mcp.Description("Publish date (YYYY-MM-DD HH:mm:ss)")),
 		mcp.WithString("filename", mcp.Description("Custom filename WITHOUT the .md extension (optional; .md will be appended automatically)")),
 		mcp.WithString("tags", mcp.Description("Comma-separated tag names, e.g. 'tag1, tag2, tag3'")),
 		mcp.WithString("category", mcp.Description("Category name (one category per post)")),
 		mcp.WithString("description", mcp.Description("SEO description shown in search results and link previews (optional, ~80-160 chars)")),
-		mcp.WithBoolean("published", mcp.Description("Whether to publish immediately")),
+		mcp.WithString("featureImage", mcp.Description(featureImageDesc)),
+		mcp.WithBoolean("published", mcp.Description("Whether to publish immediately (default true)")),
+		mcp.WithBoolean("isTop", mcp.Description("Pin the post to the top of the home page")),
+		mcp.WithBoolean("hideInList", mcp.Description("Hide the post from post lists (still reachable by URL)")),
 	)
 }
 
@@ -98,55 +109,66 @@ func createPostHandler(s *service.PostService) server.ToolHandlerFunc {
 			Title:       title,
 			Content:     content,
 			Description: strings.TrimSpace(request.GetString("description", "")),
+			Published:   request.GetBool("published", true),
+			IsTop:       request.GetBool("isTop", false),
+			HideInList:  request.GetBool("hideInList", false),
 		}
 
-		dateStr := request.GetString("date", "")
-		if dateStr != "" {
-			parsed, _ := time.ParseInLocation(domain.TimeLayout, dateStr, time.Local)
-			if parsed.IsZero() {
-				parsed, _ = time.ParseInLocation(domain.DateLayout, dateStr, time.Local)
+		if dateStr := request.GetString("date", ""); dateStr != "" {
+			parsed, err := parsePostDate(dateStr)
+			if err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
 			}
 			post.CreatedAt = parsed
 		} else {
 			post.CreatedAt = time.Now()
 		}
 
-		post.FileName = normalizeFileName(request.GetString("filename", ""))
-		post.Published = request.GetBool("published", true)
-
 		if v := request.GetString("tags", ""); v != "" {
-			post.Tags = strings.Split(v, ",")
-			for i := range post.Tags {
-				post.Tags[i] = strings.TrimSpace(post.Tags[i])
-			}
+			post.Tags = splitTags(v)
 		}
-		if v := request.GetString("category", ""); v != "" {
-			post.Categories = []string{strings.TrimSpace(v)}
+		if v := strings.TrimSpace(request.GetString("category", "")); v != "" {
+			post.Categories = []string{v}
+		}
+		if err := applyFeatureImage(&post, request.GetString("featureImage", "")); err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
 		}
 
-		// 如果未提供 fileName，从标题自动生成 slug
-		if post.FileName == "" {
-			post.FileName = generateSlug(title)
+		// 已存在同名文件时，SavePost 会当成更新把原文章整篇覆盖。新建必须先查重：
+		// 调用方指定的文件名直接报错；按标题生成的文件名自动加序号。
+		post.FileName = normalizeFileName(request.GetString("filename", ""))
+		if post.FileName != "" {
+			if _, err := s.GetByFileName(ctx, post.FileName); err == nil {
+				return mcp.NewToolResultError(fmt.Sprintf("A post with filename '%s' already exists. Use update_post to change it, or choose another filename.", post.FileName)), nil
+			}
+		} else {
+			post.FileName = uniqueFileName(ctx, s, generateSlug(title))
 		}
 
 		if err := s.SavePost(ctx, &post); err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to create post: %v", err)), nil
 		}
 
-		return mcp.NewToolResultText(fmt.Sprintf("Post created successfully: %s", post.Title)), nil
+		return mcp.NewToolResultText(fmt.Sprintf("Post created successfully: %s (filename: %s)", post.Title, post.FileName)), nil
 	}
 }
 
 // Update Post
 func updatePostTool() mcp.Tool {
 	return mcp.NewTool("update_post",
-		mcp.WithDescription("Update an existing post"),
+		mcp.WithDescription("Update an existing post. Only the fields you pass are changed."),
 		mcp.WithString("filename", mcp.Description("Filename of the post to update, WITHOUT the .md extension"), mcp.Required()),
+		mcp.WithString("newFilename", mcp.Description("Rename the post file (changes its URL), WITHOUT the .md extension")),
 		mcp.WithString("title", mcp.Description("New title")),
 		mcp.WithString("content", mcp.Description("New content")),
-		mcp.WithString("tags", mcp.Description("New tags (comma separated, e.g. 'tag1, tag2, tag3')")),
+		mcp.WithString("date", mcp.Description("New publish date (YYYY-MM-DD HH:mm:ss)")),
+		mcp.WithString("tags", mcp.Description("New tags (comma separated, e.g. 'tag1, tag2, tag3'); pass an empty string to remove all tags")),
+		mcp.WithString("category", mcp.Description("New category name; pass an empty string to remove the category")),
 		mcp.WithString("description", mcp.Description("New SEO description (pass an empty string to clear it)")),
+		mcp.WithString("featureImage", mcp.Description(featureImageDesc+"; pass an empty string to remove the cover")),
 		mcp.WithBoolean("published", mcp.Description("Update publish status")),
+		mcp.WithBoolean("isTop", mcp.Description("Pin or unpin the post")),
+		mcp.WithBoolean("hideInList", mcp.Description("Hide or show the post in post lists")),
 	)
 }
 
@@ -158,58 +180,127 @@ func updatePostHandler(s *service.PostService) server.ToolHandlerFunc {
 		}
 		filename = normalizeFileName(filename)
 
-		// First load existing post
 		existing, err := s.GetByFileName(ctx, filename)
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Post not found: %s", filename)), nil
 		}
+		post := *existing
 
-		// Prepare input from existing data (Clone/Copy)
-		post := *existing // Shallow copy is fine for fields we are modifying individually, but map/slice needs care if we were to modify in place without replacement.
-		// Actually, standard usage here is overwriting fields.
+		// 按「参数是否出现」判断要不要改：布尔值 false、清空用的空串都是有效输入。
+		args := request.GetArguments()
+		has := func(key string) bool { _, ok := args[key]; return ok }
 
-		// Override with new values
 		if v := request.GetString("title", ""); v != "" {
 			post.Title = v
 		}
 		if v := request.GetString("content", ""); v != "" {
 			post.Content = v
 		}
-		// mcp-go handling of boolean: returns default if missing.
-		// We need to know if it was provided or not?
-		// current lib doesn't support "check if present".
-		// Assuming if explicit tool calls usually provide arguments they want to change.
-		// BUT for booleans, false is valid.
-		// Workaround: We can't easily detect "missing vs false" with this library helper without inspecting raw JSON if needed.
-		// However, for typical "update" tools, users might send all fields or we accept logic "if not provided, keep existing".
-		// request.GetBool defaults to false (or checks key existence? No, it takes default).
-		// Let's assume if the user explicitly wants to change it they pass it.
-		// Since we can't distinguish, we might need to check RawArguments if critical.
-		// For now, let's assume published is NOT optional in update if we use Require/Get pattern indiscriminately.
-		// OR: use a different pattern.
-		// Let's look at `request.Params.Arguments` map directly if available in this library version.
-		// It is available as `request.Arguments`.
-		if args, ok := request.Params.Arguments.(map[string]interface{}); ok {
-			if _, ok := args["published"]; ok {
-				post.Published = request.GetBool("published", post.Published)
+		if v := request.GetString("date", ""); v != "" {
+			parsed, err := parsePostDate(v)
+			if err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
 			}
-			if _, ok := args["description"]; ok {
-				post.Description = strings.TrimSpace(request.GetString("description", ""))
+			post.CreatedAt = parsed
+		}
+		if has("published") {
+			post.Published = request.GetBool("published", post.Published)
+		}
+		if has("isTop") {
+			post.IsTop = request.GetBool("isTop", post.IsTop)
+		}
+		if has("hideInList") {
+			post.HideInList = request.GetBool("hideInList", post.HideInList)
+		}
+		if has("description") {
+			post.Description = strings.TrimSpace(request.GetString("description", ""))
+		}
+		if has("tags") {
+			post.Tags = splitTags(request.GetString("tags", ""))
+		}
+		if has("category") {
+			post.Categories = nil
+			if v := strings.TrimSpace(request.GetString("category", "")); v != "" {
+				post.Categories = []string{v}
+			}
+			// SavePost 优先用已有的分类 ID，不清掉的话新分类会被忽略
+			post.CategoryIDs = nil
+		}
+		if has("featureImage") {
+			if err := applyFeatureImage(&post, request.GetString("featureImage", "")); err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
 			}
 		}
-
-		if v := request.GetString("tags", ""); v != "" {
-			post.Tags = strings.Split(v, ",")
-			for i := range post.Tags {
-				post.Tags[i] = strings.TrimSpace(post.Tags[i])
+		if v := normalizeFileName(request.GetString("newFilename", "")); v != "" && v != filename {
+			if _, err := s.GetByFileName(ctx, v); err == nil {
+				return mcp.NewToolResultError(fmt.Sprintf("A post with filename '%s' already exists", v)), nil
 			}
+			post.FileName = v
+			post.DeleteFileName = filename
 		}
 
 		if err := s.SavePost(ctx, &post); err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to update post: %v", err)), nil
 		}
 
-		return mcp.NewToolResultText(fmt.Sprintf("Post updated: %s", filename)), nil
+		return mcp.NewToolResultText(fmt.Sprintf("Post updated: %s", post.FileName)), nil
+	}
+}
+
+func parsePostDate(v string) (time.Time, error) {
+	if t, err := time.ParseInLocation(domain.TimeLayout, v, time.Local); err == nil {
+		return t, nil
+	}
+	if t, err := time.ParseInLocation(domain.DateLayout, v, time.Local); err == nil {
+		return t, nil
+	}
+	return time.Time{}, fmt.Errorf("invalid date %q, expected YYYY-MM-DD HH:mm:ss or YYYY-MM-DD", v)
+}
+
+func splitTags(v string) []string {
+	var tags []string
+	for _, t := range strings.Split(v, ",") {
+		if t = strings.TrimSpace(t); t != "" {
+			tags = append(tags, t)
+		}
+	}
+	return tags
+}
+
+// applyFeatureImage 按值的形式设置封面：本地文件交给存储层复制进站点（与界面选图同一条路径，会按设置转 WebP），
+// 网址和站点内路径直接引用，空串表示去掉封面。
+func applyFeatureImage(post *domain.Post, v string) error {
+	v = strings.TrimSpace(v)
+	post.FeatureImage = domain.FileInfo{}
+	switch {
+	case v == "":
+		post.FeatureImagePath = ""
+		post.Feature = ""
+	case strings.HasPrefix(v, "http://") || strings.HasPrefix(v, "https://"):
+		post.FeatureImagePath = v
+	case filepath.IsAbs(v) && fileExists(v):
+		post.FeatureImage = domain.FileInfo{Name: filepath.Base(v), Path: v}
+	case strings.HasPrefix(v, "/"):
+		post.FeatureImagePath = v
+	default:
+		return fmt.Errorf("featureImage %q is not a URL, a site path, or an existing absolute file path", v)
+	}
+	return nil
+}
+
+func fileExists(p string) bool {
+	info, err := os.Stat(p)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// uniqueFileName 按标题生成的文件名撞上已有文章时依次加 -2、-3。
+func uniqueFileName(ctx context.Context, s *service.PostService, base string) string {
+	name := base
+	for i := 2; ; i++ {
+		if _, err := s.GetByFileName(ctx, name); err != nil {
+			return name
+		}
+		name = fmt.Sprintf("%s-%d", base, i)
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"gridea-pro/backend/internal/domain"
 	"gridea-pro/backend/internal/service"
+	"reflect"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -43,7 +44,8 @@ func getThemeConfigHandler(s *service.ThemeService) server.ToolHandlerFunc {
 
 func updateThemeConfigTool() mcp.Tool {
 	return mcp.NewTool("update_theme_config",
-		mcp.WithDescription("Update theme configuration. Provide specific fields to update. Requires confirmation."),
+		mcp.WithDescription("Update site info and shared theme settings (theme selection, site name, page sizes, URL paths, feed, etc.). Provide specific fields to update. The current theme's own settings are changed with update_theme_custom_config instead. Requires confirmation."),
+		mcp.WithString("themeName", mcp.Description("Switch to another installed theme (its folder name from list_themes)")),
 		mcp.WithString("siteName", mcp.Description("Site Name")),
 		mcp.WithString("siteDescription", mcp.Description("Site Description")),
 		mcp.WithString("siteAuthor", mcp.Description("Site Author")),
@@ -65,6 +67,9 @@ func updateThemeConfigHandler(s *service.ThemeService) server.ToolHandlerFunc {
 
 		// 构建变更后的配置（不保存，只用于 diff 预览）
 		updated := current // 值拷贝
+		if v := request.GetString("themeName", ""); v != "" {
+			updated.ThemeName = v
+		}
 		if v := request.GetString("siteName", ""); v != "" {
 			updated.SiteName = v
 		}
@@ -83,14 +88,28 @@ func updateThemeConfigHandler(s *service.ThemeService) server.ToolHandlerFunc {
 
 		// Handle JSON merge if provided
 		if jsonStr := request.GetString("configJson", ""); jsonStr != "" {
+			var probe map[string]json.RawMessage
+			if err := json.Unmarshal([]byte(jsonStr), &probe); err != nil {
+				return mcp.NewToolResultError(fmt.Sprintf("Invalid configJson: %v", err)), nil
+			}
+			// 保存共用配置时主题自定义设置以磁盘为准、传入值会被忽略（#146），这里明确拒绝，免得 AI 以为改成功了
+			if _, ok := probe["customConfig"]; ok {
+				return mcp.NewToolResultError("customConfig cannot be changed here. Use update_theme_custom_config."), nil
+			}
 			if err := json.Unmarshal([]byte(jsonStr), &updated); err != nil {
 				return mcp.NewToolResultError(fmt.Sprintf("Invalid configJson: %v", err)), nil
 			}
+		}
+		if updated.ThemeName != current.ThemeName && !themeInstalled(ctx, s, updated.ThemeName) {
+			return mcp.NewToolResultError(fmt.Sprintf("Theme '%s' is not installed. Use list_themes to see installed themes.", updated.ThemeName)), nil
 		}
 
 		if !confirm {
 			// 构建变更 diff 预览
 			var changes []string
+			if updated.ThemeName != current.ThemeName {
+				changes = append(changes, fmt.Sprintf("  themeName: '%s' → '%s'", current.ThemeName, updated.ThemeName))
+			}
 			if updated.SiteName != current.SiteName {
 				changes = append(changes, fmt.Sprintf("  siteName: '%s' → '%s'", current.SiteName, updated.SiteName))
 			}
@@ -107,6 +126,9 @@ func updateThemeConfigHandler(s *service.ThemeService) server.ToolHandlerFunc {
 				changes = append(changes, fmt.Sprintf("  footerInfo: '%s' → '%s'", current.FooterInfo, updated.FooterInfo))
 			}
 
+			if len(changes) == 0 && !reflect.DeepEqual(updated, current) {
+				changes = append(changes, "  (fields from configJson)")
+			}
 			if len(changes) == 0 {
 				return mcp.NewToolResultText("No changes detected."), nil
 			}
@@ -125,6 +147,19 @@ func updateThemeConfigHandler(s *service.ThemeService) server.ToolHandlerFunc {
 
 		return mcp.NewToolResultText("Theme config updated"), nil
 	}
+}
+
+func themeInstalled(ctx context.Context, s *service.ThemeService, name string) bool {
+	themes, err := s.LoadThemes(ctx)
+	if err != nil {
+		return false
+	}
+	for _, t := range themes {
+		if t.Folder == name {
+			return true
+		}
+	}
+	return false
 }
 
 // --- Setting Tools ---

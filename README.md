@@ -122,18 +122,19 @@ Hugo、Hexo、Jekyll 都是优秀的静态网站生成器，但它们面向开�
 
 Gridea Pro 内置 [MCP（Model Context Protocol）](https://modelcontextprotocol.io/) 服务，Claude、Cursor 等 AI 助手可以直接管理你的博客。
 
-**36 个 MCP 工具**，覆盖博客管理全流程：
+**42 个 MCP 工具**，覆盖博客管理全流程：
 
 | 类别 | 能力 |
 |------|------|
-| 文章 | 列表、查看、创建、更新、删除 |
-| 闪念 | 列表、创建、更新、删除、热力图统计 |
+| 文章 | 列表、查看、创建、更新、删除；封面图、置顶、在列表中隐藏、改发布日期、重命名 |
+| 图片 | 上传本地图片，和编辑器插图同一规则（开了图床就传图床，否则存进站点并按设置转 WebP） |
+| 闪念 | 列表、创建、更新、删除、热力图统计，闪念标签重命名与删除 |
 | 标签 / 分类 | 增删改查 |
 | 菜单 / 友链 | 增删改查 |
 | 评论 | 列表、回复、删除 |
-| 主题 | 查看主题列表、查看与更新主题配置 |
-| 站点 | 查看与更新全局设置 |
-| 渲染与发布 | 触发渲染、触发发布（需显式开启） |
+| 主题 | 查看主题列表、切换主题、查看与更新站点信息和主题自定义设置 |
+| 站点与设置 | 全局设置，以及 SEO、CDN、PWA、图片优化、图床、评论设置（令牌、密码等只显示为 `***`） |
+| 渲染与发布 | 触发渲染；触发发布（需显式开启），与应用里的「发布」按钮完全一致：同时发布到所有已开启的平台，凭证从系统钥匙串读取，内容未变的平台自动跳过 |
 
 **5 个内置工作流提示词**：写作助手、闪念整理成文、内容审查、站点健康检查、文章翻译。
 
@@ -154,7 +155,7 @@ Gridea Pro 内置 [MCP（Model Context Protocol）](https://modelcontextprotocol
 ```
 
 - `command` 指向**独立的 `gridea-pro-mcp` 程序**（与 GUI 客户端是两个程序，安装包会一起提供），macOS 上位于 `/Applications/Gridea Pro.app/Contents/MacOS/gridea-pro-mcp`。
-- `SOURCE_DIR` 是 Gridea Pro 的站点数据目录，默认为 `~/Documents/Gridea Pro`。
+- `SOURCE_DIR` 是 Gridea Pro 的站点数据目录，可以不填：不填时跟随应用里当前打开的站点。
 - `DEPLOY_ENABLED=true` 时 AI 可以直接触发发布，默认关闭。
 - MCP 响应可能乱序到达，请按 JSON-RPC `id` 匹配响应，详见 [#118](https://github.com/Gridea-Pro/gridea-pro/issues/118)。
 
