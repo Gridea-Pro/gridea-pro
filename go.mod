@@ -3,6 +3,7 @@ module gridea-pro
 go 1.26.11
 
 require (
+	fyne.io/systray v1.12.2
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3
 	github.com/bluele/gcache v0.0.2
 	github.com/cyphar/filepath-securejoin v0.7.0
