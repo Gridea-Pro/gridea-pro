@@ -560,7 +560,7 @@ const logLineIcon = (entry: string): string => {
   if (/^上传\s.+\s失败/.test(entry) || /^\s*✗\s/.test(entry) || /❌/.test(entry)) return '✗'
   if (/^✅/.test(entry) || /成功/.test(entry)) return '✓'
   if (/⚠️|警告/.test(entry)) return '!'
-  if (/^发现\s+\d+/.test(entry) || /开始上传/.test(entry) || /Starting|Building|Uploading|Deploying/.test(entry)) return '▸'
+  if (/^发现\s+\d+/.test(entry) || /开始上传|开始部署/.test(entry) || /Starting|Building|Uploading|Deploying/.test(entry)) return '▸'
   return '·'
 }
 
