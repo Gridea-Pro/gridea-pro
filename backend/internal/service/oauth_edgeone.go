@@ -81,6 +81,8 @@ type edgeoneLoginHandler struct {
 
 	mu   sync.Mutex
 	done bool
+	// notifyDone 成功通知发出后关闭，测试用来等待后台推导结束
+	notifyDone chan struct{}
 }
 
 func (h *edgeoneLoginHandler) allowedOrigin(origin string) bool {
@@ -194,13 +196,23 @@ func (h *edgeoneLoginHandler) complete(cb oauth.EdgeOneCallback) error {
 		ConnectedVia: "oauth",
 		Username:     cred.ZoneName,
 	})
-	emitEvent(h.ctx, "oauth:success", map[string]any{
-		"provider":    oauth.EdgeOneProviderID,
-		"username":    cred.ZoneName,
-		"avatarUrl":   "",
-		"email":       "",
-		"extraConfig": map[string]string{},
-	})
+	// 推导配置可能要等新项目建好（十几秒），登录页在等这次回传的响应，所以放到后台做完再通知前端；
+	// 前端在收到成功事件前一直显示「等待授权」。
+	h.notifyDone = make(chan struct{})
+	go func() {
+		defer close(h.notifyDone)
+		extra := h.svc.suggestPlatformConfig(h.ctx, oauth.EdgeOneProviderID)
+		if extra == nil {
+			extra = map[string]string{}
+		}
+		emitEvent(h.ctx, "oauth:success", map[string]any{
+			"provider":    oauth.EdgeOneProviderID,
+			"username":    cred.ZoneName,
+			"avatarUrl":   "",
+			"email":       "",
+			"extraConfig": extra,
+		})
+	}()
 	return nil
 }
 

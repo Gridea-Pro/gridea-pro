@@ -1069,6 +1069,14 @@ async function autoFillAfterOAuth(platformId: string, username: string, email: s
   } catch (e) {
     console.error('自动填充配置失败', e)
   }
+
+  // 抽屉开着时表单不会随配置重载，把推导出的值补进还空着的输入框，不动用户正在填的内容
+  if (drawerOpen.value && drawerPlatform.value === platformId && extraConfig) {
+    for (const [k, v] of Object.entries(extraConfig)) {
+      if (drawerForm[k]) continue
+      drawerForm[k] = k === 'domain' ? String(v).replace(/^https?:\/\//, '') : v
+    }
+  }
 }
 
 // 获取平台配置摘要（用于其他平台卡片）

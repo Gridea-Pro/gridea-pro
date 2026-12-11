@@ -201,6 +201,13 @@ type edgeoneProject struct {
 	} `json:"CustomDomains"`
 }
 
+// edgeoneGitProjectError 同名项目是从 Git 仓库导入的，不能用直接上传的方式发布
+type edgeoneGitProjectError struct{ name string }
+
+func (e *edgeoneGitProjectError) Error() string {
+	return fmt.Sprintf("EdgeOne 上已有同名项目 %s，但它是从 Git 仓库导入的，不能直接上传；请换一个项目名称", e.name)
+}
+
 // findProject 按名称查项目；不存在时返回 (nil, nil)。
 func (p *EdgeOneProvider) findProject(ctx context.Context, base string, cfg edgeoneConfig) (*edgeoneProject, error) {
 	var res struct {
@@ -217,7 +224,7 @@ func (p *EdgeOneProvider) findProject(ctx context.Context, base string, cfg edge
 		if res.Projects[i].Name == cfg.name {
 			pr := &res.Projects[i]
 			if pr.Provider != "" && pr.Provider != "Upload" {
-				return nil, fmt.Errorf("EdgeOne 上已有同名项目 %s，但它是从 Git 仓库导入的，不能直接上传；请换一个项目名称", cfg.name)
+				return nil, &edgeoneGitProjectError{name: cfg.name}
 			}
 			return pr, nil
 		}
@@ -240,6 +247,36 @@ func (pr *edgeoneProject) siteURL(base string) string {
 		return "https://" + pr.PresetDomain
 	}
 	return ""
+}
+
+// ensureProject 查找项目，不存在就创建（直接上传类型），并等到能查到为止。
+func (p *EdgeOneProvider) ensureProject(ctx context.Context, base string, cfg edgeoneConfig, logger LogFunc) (*edgeoneProject, error) {
+	pr, err := p.findProject(ctx, base, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("读取 EdgeOne 项目失败: %w", err)
+	}
+	if pr != nil {
+		return pr, nil
+	}
+	logger(fmt.Sprintf("EdgeOne 上还没有项目 %s，正在创建...", cfg.name))
+	if err := p.call(ctx, base, cfg.token, "CreatePagesProject", map[string]any{
+		"Name": cfg.name, "Provider": "Upload", "Channel": "Custom", "Area": cfg.area, "Source": edgeoneSource,
+	}, nil); err != nil {
+		return nil, fmt.Errorf("创建 EdgeOne 项目失败: %w", err)
+	}
+	// 新项目要稍等才能查到
+	for i := 0; i < 5 && pr == nil; i++ {
+		if err := sleepCtx(ctx, 2*time.Second); err != nil {
+			return nil, err
+		}
+		if pr, err = p.findProject(ctx, base, cfg); err != nil {
+			return nil, fmt.Errorf("读取新建的 EdgeOne 项目失败: %w", err)
+		}
+	}
+	if pr == nil {
+		return nil, errors.New("EdgeOne 项目已创建，但暂时查不到，请稍后重试")
+	}
+	return pr, nil
 }
 
 // CheckConnection 校验令牌；项目已存在时返回它的网址。不创建任何东西。
@@ -275,29 +312,9 @@ func (p *EdgeOneProvider) Deploy(ctx context.Context, outputDir string, setting 
 	}
 	logger(fmt.Sprintf("EdgeOne 项目名称: %s", cfg.name))
 
-	pr, err := p.findProject(ctx, base, cfg)
+	pr, err := p.ensureProject(ctx, base, cfg, logger)
 	if err != nil {
-		return fmt.Errorf("读取 EdgeOne 项目失败: %w", err)
-	}
-	if pr == nil {
-		logger(fmt.Sprintf("EdgeOne 上还没有项目 %s，正在创建...", cfg.name))
-		if err := p.call(ctx, base, cfg.token, "CreatePagesProject", map[string]any{
-			"Name": cfg.name, "Provider": "Upload", "Channel": "Custom", "Area": cfg.area, "Source": edgeoneSource,
-		}, nil); err != nil {
-			return fmt.Errorf("创建 EdgeOne 项目失败: %w", err)
-		}
-		// 新项目要稍等才能查到
-		for i := 0; i < 5 && pr == nil; i++ {
-			if err := sleepCtx(ctx, 2*time.Second); err != nil {
-				return err
-			}
-			if pr, err = p.findProject(ctx, base, cfg); err != nil {
-				return fmt.Errorf("读取新建的 EdgeOne 项目失败: %w", err)
-			}
-		}
-		if pr == nil {
-			return errors.New("EdgeOne 项目已创建，但暂时查不到，请稍后重试")
-		}
+		return err
 	}
 
 	files, err := collectSiteFiles(outputDir)

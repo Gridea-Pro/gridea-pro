@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"gridea-pro/backend/internal/config"
+	"gridea-pro/backend/internal/deploy"
 	"gridea-pro/backend/internal/domain"
 	"gridea-pro/backend/internal/service/credential"
 	"gridea-pro/backend/internal/service/oauth"
@@ -350,7 +351,7 @@ func (s *OAuthService) runCallbackServer(ctx context.Context, listener net.Liste
 			extraConfig = cfg
 		}
 
-		// 保存 meta
+		// 先保存 meta：后面推导配置会读取凭证，旧 meta 的过期时间会让刚拿到的令牌被误判为要续期
 		_ = s.configMgr.SavePlatformMeta(providerID, config.PlatformMeta{
 			ConnectedVia:   "oauth",
 			Username:       userInfo.Username,
@@ -358,6 +359,16 @@ func (s *OAuthService) runCallbackServer(ctx context.Context, listener net.Liste
 			Email:          userInfo.Email,
 			TokenExpiresAt: tokenExpiresAt(tokenResp),
 		})
+
+		// 能从平台推导的配置（账户、项目名、默认网址）一并带给前端填上
+		if suggested := s.suggestPlatformConfig(ctx, providerID); len(suggested) > 0 {
+			if extraConfig == nil {
+				extraConfig = map[string]string{}
+			}
+			for k, v := range suggested {
+				extraConfig[k] = v
+			}
+		}
 
 		// 通知前端
 		runtime.EventsEmit(ctx, "oauth:success", map[string]interface{}{
@@ -372,6 +383,44 @@ func (s *OAuthService) runCallbackServer(ctx context.Context, listener net.Liste
 	})
 
 	server.Serve(listener)
+}
+
+// ─── Config suggestion ────────────────────────────────────────────────────
+
+// suggestPlatformConfig 授权成功后，让发布模块推导当前站点该平台配置里还空着的字段。
+// 只填空字段、不覆盖用户填过的；推导失败只记日志，用户仍可手动填写。
+func (s *OAuthService) suggestPlatformConfig(ctx context.Context, providerID string) map[string]string {
+	s.settingMu.RLock()
+	repo := s.settingRepo
+	s.settingMu.RUnlock()
+	if repo == nil {
+		return nil
+	}
+	current, err := repo.GetSetting(ctx)
+	if err != nil {
+		slog.Warn("读取站点设置失败，跳过自动填充", "platform", providerID, "error", err)
+		return nil
+	}
+	setting := current.Clone()
+	setting.Platform = providerID
+	setting.InjectCredentials(s.GetAllCredentials())
+
+	suggester, ok := deploy.NewProvider(&setting, "").(deploy.ConfigSuggester)
+	if !ok {
+		return nil
+	}
+	sctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	out, err := suggester.SuggestConfig(sctx, &setting)
+	if err != nil {
+		slog.Warn("自动推导平台配置未完成", "platform", providerID, "error", err)
+	}
+	for k := range out {
+		if setting.Get(k) != "" {
+			delete(out, k)
+		}
+	}
+	return out
 }
 
 // ─── Token refresh ────────────────────────────────────────────────────────

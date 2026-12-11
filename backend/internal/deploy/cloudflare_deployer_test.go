@@ -49,6 +49,7 @@ type fakeCloudflare struct {
 	accounts      []map[string]string
 	noSubdomain   bool
 	uploadedCalls int
+	scripts       []string // 账户里已有的 Workers
 }
 
 func (f *fakeCloudflare) handler(t *testing.T) http.HandlerFunc {
@@ -103,6 +104,12 @@ func (f *fakeCloudflare) handler(t *testing.T) http.HandlerFunc {
 			f.uploadedCalls++
 			w.WriteHeader(http.StatusCreated)
 			ok(map[string]any{"jwt": "completion-after-upload"})
+		case r.Method == http.MethodGet && p == "/accounts/acc1/workers/scripts":
+			list := make([]map[string]string, 0, len(f.scripts))
+			for _, id := range f.scripts {
+				list = append(list, map[string]string{"id": id})
+			}
+			ok(list)
 		case r.Method == http.MethodPut && strings.HasPrefix(p, "/accounts/acc1/workers/scripts/"):
 			_, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 			mr := multipart.NewReader(r.Body, params["boundary"])
