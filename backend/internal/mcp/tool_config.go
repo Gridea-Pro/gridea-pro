@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"gridea-pro/backend/internal/domain"
 	"gridea-pro/backend/internal/service"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -140,10 +141,9 @@ func getSettingsHandler(s *service.SettingService) server.ToolHandlerFunc {
 		}
 		// Mask sensitive data in platformConfigs
 		if setting.PlatformConfigs != nil {
-			sensitiveKeys := []string{"token", "password", "privateKey", "netlifyAccessToken"}
 			for _, m := range setting.PlatformConfigs {
-				for _, key := range sensitiveKeys {
-					if _, ok := m[key]; ok {
+				for key := range m {
+					if domain.IsSensitiveField(key) {
 						m[key] = "***"
 					}
 				}

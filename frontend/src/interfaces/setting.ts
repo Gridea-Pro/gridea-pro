@@ -1,5 +1,5 @@
 /** 部署平台类型 */
-export type PlatformType = 'github' | 'coding' | 'sftp' | 'netlify' | 'vercel'
+export type PlatformType = 'github' | 'coding' | 'sftp' | 'netlify' | 'vercel' | 'cloudflare' | 'esa' | 'edgeone'
 
 /** 系统设置 — 与后端 domain.Setting 一一对应 */
 export interface ISetting {

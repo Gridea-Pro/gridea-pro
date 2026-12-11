@@ -384,6 +384,124 @@
             </FormField>
           </template>
 
+          <!-- ─ Cloudflare ─ -->
+          <template v-if="drawerPlatform === 'cloudflare'">
+            <FormField :label="t('settings.network.domain')">
+              <div class="relative">
+                <span class="absolute left-3 top-2 text-muted-foreground/50 text-sm">https://</span>
+                <Input v-model="drawerForm.domain" class="pl-16" placeholder="my-blog.example.workers.dev" />
+              </div>
+              <template #hint>{{ t('settings.network.siteUrlAutoHint') }}</template>
+            </FormField>
+            <FormField :label="t('settings.network.projectName')">
+              <Input v-model="drawerForm.repository" placeholder="my-blog" />
+              <template #hint>{{ t('settings.network.projectNameHint') }}</template>
+            </FormField>
+            <FormField :label="t('settings.network.apiToken')">
+              <div class="relative">
+                <Input v-model="drawerForm.token" :type="tokenVisible ? 'text' : 'password'" class="pr-9"
+                  :placeholder="hasExistingCredential('cloudflare', 'token') ? t('settings.network.tokenPlaceholder') : ''" />
+                <button type="button" tabindex="-1" @click="tokenVisible = !tokenVisible"
+                  class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60 hover:text-muted-foreground transition-colors">
+                  <EyeIcon v-if="tokenVisible" class="size-4" />
+                  <EyeSlashIcon v-else class="size-4" />
+                </button>
+              </div>
+              <template #hint>
+                {{ t('settings.network.cloudflareTokenHint') }}
+                <a class="text-primary/70 hover:text-primary cursor-pointer" @click="BrowserOpenURL('https://dash.cloudflare.com/profile/api-tokens')">{{ t('settings.network.openConsole') }}</a>
+              </template>
+            </FormField>
+            <FormField :label="t('settings.network.accountId')">
+              <Input v-model="drawerForm.accountId" />
+              <template #hint>{{ t('settings.network.cloudflareAccountIdHint') }}</template>
+            </FormField>
+            <FormField :label="t('settings.network.customDomain')">
+              <Input v-model="drawerForm.cname" placeholder="blog.example.com" />
+              <template #hint>{{ t('settings.network.cloudflareDomainHint') }}</template>
+            </FormField>
+          </template>
+
+          <!-- ─ 阿里云 ESA ─ -->
+          <template v-if="drawerPlatform === 'esa'">
+            <FormField :label="t('settings.network.domain')">
+              <div class="relative">
+                <span class="absolute left-3 top-2 text-muted-foreground/50 text-sm">https://</span>
+                <Input v-model="drawerForm.domain" class="pl-16" />
+              </div>
+              <template #hint>{{ t('settings.network.esaSiteUrlHint') }}</template>
+            </FormField>
+            <FormField :label="t('settings.network.projectName')">
+              <Input v-model="drawerForm.repository" placeholder="my-blog" />
+              <template #hint>{{ t('settings.network.projectNameHint') }}</template>
+            </FormField>
+            <FormField label="AccessKey ID">
+              <Input v-model="drawerForm.accessKeyId" />
+            </FormField>
+            <FormField label="AccessKey Secret">
+              <div class="relative">
+                <Input v-model="drawerForm.accessKeySecret" :type="tokenVisible ? 'text' : 'password'" class="pr-9"
+                  :placeholder="hasExistingCredential('esa', 'accessKeySecret') ? t('settings.network.tokenPlaceholder') : ''" />
+                <button type="button" tabindex="-1" @click="tokenVisible = !tokenVisible"
+                  class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60 hover:text-muted-foreground transition-colors">
+                  <EyeIcon v-if="tokenVisible" class="size-4" />
+                  <EyeSlashIcon v-else class="size-4" />
+                </button>
+              </div>
+              <template #hint>
+                {{ t('settings.network.esaAccessKeyHint') }}
+                <a class="text-primary/70 hover:text-primary cursor-pointer" @click="BrowserOpenURL('https://ram.console.aliyun.com/users')">{{ t('settings.network.openConsole') }}</a>
+              </template>
+            </FormField>
+            <FormField :label="t('settings.network.customDomain')">
+              <Input v-model="drawerForm.cname" placeholder="blog.example.com" />
+              <template #hint>{{ t('settings.network.esaDomainHint') }}</template>
+            </FormField>
+          </template>
+
+          <!-- ─ 腾讯云 EdgeOne ─ -->
+          <template v-if="drawerPlatform === 'edgeone'">
+            <FormField :label="t('settings.network.domain')">
+              <div class="relative">
+                <span class="absolute left-3 top-2 text-muted-foreground/50 text-sm">https://</span>
+                <Input v-model="drawerForm.domain" class="pl-16" />
+              </div>
+              <template #hint>{{ t('settings.network.edgeoneDomainHint') }}</template>
+            </FormField>
+            <FormField :label="t('settings.network.projectName')">
+              <Input v-model="drawerForm.repository" placeholder="my-blog" />
+              <template #hint>{{ t('settings.network.projectNameHint') }}</template>
+            </FormField>
+            <FormField :label="t('settings.network.apiToken')">
+              <div class="relative">
+                <Input v-model="drawerForm.token" :type="tokenVisible ? 'text' : 'password'" class="pr-9"
+                  :placeholder="hasExistingCredential('edgeone', 'token') ? t('settings.network.tokenPlaceholder') : ''" />
+                <button type="button" tabindex="-1" @click="tokenVisible = !tokenVisible"
+                  class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60 hover:text-muted-foreground transition-colors">
+                  <EyeIcon v-if="tokenVisible" class="size-4" />
+                  <EyeSlashIcon v-else class="size-4" />
+                </button>
+              </div>
+              <template #hint>
+                {{ t('settings.network.edgeoneTokenHint') }}
+                <a class="text-primary/70 hover:text-primary cursor-pointer" @click="BrowserOpenURL(edgeoneConsoleURL)">{{ t('settings.network.openConsole') }}</a>
+              </template>
+            </FormField>
+            <FormField :label="t('settings.network.accelerationArea')">
+              <Select :model-value="drawerForm.area || 'overseas'" @update:model-value="drawerForm.area = $event">
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="overseas">{{ t('settings.network.areaOverseas') }}</SelectItem>
+                  <SelectItem value="global">{{ t('settings.network.areaGlobal') }}</SelectItem>
+                  <SelectItem value="mainland">{{ t('settings.network.areaMainland') }}</SelectItem>
+                </SelectContent>
+              </Select>
+              <template #hint>{{ t('settings.network.accelerationAreaHint') }}</template>
+            </FormField>
+          </template>
+
           <!-- ─ SFTP / FTP ─ -->
           <template v-if="drawerPlatform === 'sftp'">
             <FormField :label="t('settings.network.transferProtocol')">
@@ -554,6 +672,9 @@ const NetlifyIcon = { template: `<svg viewBox="0 0 256 256" fill="currentColor">
 
 const CodingIcon = { template: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm4.5 16.5h-9a1.5 1.5 0 0 1 0-3h9a1.5 1.5 0 0 1 0 3zm0-4.5h-9a1.5 1.5 0 0 1 0-3h9a1.5 1.5 0 0 1 0 3z"/></svg>` }
 const ServerIcon = { template: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="5" rx="1"/><rect x="2" y="10" width="20" height="5" rx="1"/><rect x="2" y="17" width="20" height="5" rx="1"/><circle cx="6" cy="5.5" r=".8" fill="currentColor"/><circle cx="6" cy="12.5" r=".8" fill="currentColor"/></svg>` }
+const CloudflareIcon = { template: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 17.5H5.2a3.7 3.7 0 0 1-.6-7.35A5.5 5.5 0 0 1 15.2 8.2a4.65 4.65 0 0 1 1.3 9.3z"/></svg>` }
+const ESAIcon = { template: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5H5v14h3M16 5h3v14h-3M9.5 12h5"/></svg>` }
+const EdgeOneIcon = { template: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"/><path d="M12 8v8" stroke-linecap="round"/></svg>` }
 const BranchIcon = { template: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>` }
 
 // hasOAuth: 该平台是否支持 OAuth（始终显示授权按钮，不依赖后端 client ID 是否配置）
@@ -561,6 +682,9 @@ const platforms = computed(() => [
   { id: 'github', name: 'GitHub Pages', color: '#24292f', icon: GitHubIcon, hasOAuth: true, profileUrl: 'https://github.com/', description: t('settings.network.githubDesc') },
   { id: 'netlify', name: 'Netlify', color: '#00c7b7', icon: NetlifyIcon, hasOAuth: true, profileUrl: '', description: t('settings.network.netlifyDesc') },
   { id: 'vercel', name: 'Vercel', color: '#000000', icon: VercelIcon, hasOAuth: true, profileUrl: 'https://vercel.com/', description: t('settings.network.vercelDesc') },
+  { id: 'cloudflare', name: 'Cloudflare', color: '#f38020', icon: CloudflareIcon, hasOAuth: false, profileUrl: '', description: t('settings.network.cloudflareDesc') },
+  { id: 'esa', name: 'ESA Pages', color: '#ff6a00', icon: ESAIcon, hasOAuth: false, profileUrl: '', description: t('settings.network.esaDesc') },
+  { id: 'edgeone', name: 'EdgeOne Pages', color: '#0052d9', icon: EdgeOneIcon, hasOAuth: false, profileUrl: '', description: t('settings.network.edgeoneDesc') },
   { id: 'coding', name: 'Coding Pages', color: '#0066ff', icon: CodingIcon, hasOAuth: false, profileUrl: '', description: t('settings.network.codingDesc') },
   { id: 'sftp', name: 'SFTP / FTP', color: '#5856d6', icon: ServerIcon, hasOAuth: false, profileUrl: '', description: t('settings.network.sftpDesc') },
 ])
@@ -602,11 +726,20 @@ const drawerForm = reactive<Record<string, any>>({
   remotePath: '',
   netlifyAccessToken: '',
   netlifySiteId: '',
+  accountId: '',
+  accessKeyId: '',
+  accessKeySecret: '',
+  area: '',
   proxyEnabled: false,
   proxyURL: '',
 })
 
 // ── 计算属性 ──────────────────────────────────────────────────────────────
+
+// EdgeOne 中国站与国际站的控制台不同，按界面语言给出入口
+const edgeoneConsoleURL = computed(() => locale.value.startsWith('zh')
+  ? 'https://console.cloud.tencent.com/edgeone/pages?tab=settings'
+  : 'https://console.tencentcloud.com/edgeone/pages?tab=settings')
 
 const currentPlatform = computed(() => platforms.value.find(p => p.id === drawerPlatform.value))
 
@@ -839,6 +972,7 @@ async function testConnection() {
     const settingDomain = new domain.Setting(setting)
     const result = await RemoteDetectFromFrontend(settingDomain)
     if (result?.success) {
+      fillDomainFromDetect(result)
       toast.success(t('settings.network.connectSuccess'))
     } else {
       toast.error(result?.message || t('settings.network.connectFailed'))
@@ -850,9 +984,27 @@ async function testConnection() {
   }
 }
 
+// 平台能确定默认网址时（Cloudflare 的 workers.dev、ESA / EdgeOne 已有项目的默认域名），
+// 「网站地址」为空就自动填入；用户填过的不覆盖。
+function fillDomainFromDetect(result: Record<string, any> | null | undefined) {
+  const url = String(result?.siteUrl || '')
+  if (!url || drawerForm.domain) return
+  drawerForm.domain = url.replace(/^https?:\/\//, '')
+}
+
+// 这些平台的网站地址可以从平台推导，保存时若还没填就先查一次
+const derivableDomainPlatforms = ['cloudflare', 'esa', 'edgeone']
+
 async function saveDrawer() {
   saveLoading.value = true
   try {
+    if (derivableDomainPlatforms.includes(drawerPlatform.value) && !drawerForm.domain) {
+      try {
+        fillDomainFromDetect(await RemoteDetectFromFrontend(new domain.Setting(buildSettingForPlatform(drawerPlatform.value))))
+      } catch {
+        // 查不到不影响保存，发布日志里会给出网址
+      }
+    }
     const setting = buildSettingForPlatform(drawerPlatform.value)
     const settingDomain = new domain.Setting(setting)
     await SaveSettingFromFrontend(settingDomain)
@@ -924,7 +1076,7 @@ function getConfigSummary(platformId: string): string {
     if (cfg.branch) parts.push(cfg.branch)
   } else if (platformId === 'netlify' && cfg.netlifySiteId) {
     parts.push(cfg.netlifySiteId)
-  } else if (platformId === 'vercel' && cfg.repository) {
+  } else if (['vercel', 'cloudflare', 'esa', 'edgeone'].includes(platformId) && cfg.repository) {
     parts.push(cfg.repository)
   } else if (platformId === 'sftp' && cfg.server) {
     parts.push(`${cfg.server}${cfg.port ? ':' + cfg.port : ''}`)
@@ -945,7 +1097,7 @@ function getCardItems(platformId: string, includeDomain = true): { icon: any; va
     if (cfg.branch) items.push({ icon: BranchIcon, value: cfg.branch })
   } else if (platformId === 'netlify' && cfg.netlifySiteId) {
     items.push({ icon: CodeBracketIcon, value: cfg.netlifySiteId })
-  } else if (platformId === 'vercel' && cfg.repository) {
+  } else if (['vercel', 'cloudflare', 'esa', 'edgeone'].includes(platformId) && cfg.repository) {
     items.push({ icon: CodeBracketIcon, value: cfg.repository })
   } else if (platformId === 'sftp' && cfg.server) {
     items.push({ icon: ServerStackIcon, value: `${cfg.server}${cfg.port ? ':' + cfg.port : ''}` })
@@ -965,6 +1117,9 @@ function buildSettingForPlatform(platformId: string) {
     coding: ['domain', 'repository', 'branch', 'username', 'email', 'tokenUsername', 'token', 'cname'],
     netlify: ['domain', 'netlifySiteId', 'netlifyAccessToken'],
     vercel: ['domain', 'repository', 'token', 'cname'],
+    cloudflare: ['domain', 'repository', 'accountId', 'token', 'cname'],
+    esa: ['domain', 'repository', 'accessKeyId', 'accessKeySecret', 'cname'],
+    edgeone: ['domain', 'repository', 'token', 'area'],
     sftp: ['domain', 'transferProtocol', 'ftpMode', 'allowInsecureTLS', 'server', 'port', 'username', 'password', 'privateKey', 'remotePath'],
   }
 

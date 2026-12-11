@@ -126,9 +126,8 @@ func (s *OAuthService) RevokeToken(ctx context.Context, providerID string) error
 
 // GetAllStatuses 获取所有平台的连接状态
 func (s *OAuthService) GetAllStatuses(ctx context.Context) map[string]PlatformStatus {
-	platforms := []string{"github", "netlify", "vercel", "coding", "sftp"}
-	result := make(map[string]PlatformStatus, len(platforms))
-	for _, p := range platforms {
+	result := make(map[string]PlatformStatus, len(domain.SensitiveFields))
+	for p := range domain.SensitiveFields {
 		result[p] = s.getStatus(p)
 	}
 	return result
@@ -173,7 +172,7 @@ func (s *OAuthService) SaveManualCredentials(ctx context.Context, providerID str
 // GetAllCredentials 批量读取所有平台所有凭证（给部署服务使用）
 func (s *OAuthService) GetAllCredentials() map[string]string {
 	result := make(map[string]string)
-	for platform, fields := range sensitiveFieldsByPlatform {
+	for platform, fields := range domain.SensitiveFields {
 		for _, field := range fields {
 			key := platform + ":" + field
 			val := s.credService.Get(key)
@@ -319,21 +318,8 @@ func (s *OAuthService) runCallbackServer(ctx context.Context, listener net.Liste
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
-// sensitiveFieldsByPlatform 同 domain.SensitiveFields，此处冗余以避免包循环引用
-var sensitiveFieldsByPlatform = map[string][]string{
-	"github": {"token"},
-
-	"coding":  {"token"},
-	"netlify": {"netlifyAccessToken"},
-	"vercel":  {"token"},
-	"sftp":    {"password", "privateKey"},
-}
-
 func getAllCredentialFields(providerID string) []string {
-	if fields, ok := sensitiveFieldsByPlatform[providerID]; ok {
-		return fields
-	}
-	return nil
+	return domain.SensitiveFields[providerID]
 }
 
 // primaryCredField 返回该平台的主 Token 字段名（OAuth 授权后存储的字段）

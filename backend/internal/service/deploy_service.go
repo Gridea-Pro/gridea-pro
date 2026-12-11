@@ -186,31 +186,7 @@ func (s *DeployService) DeployToRemote(ctx context.Context) (err error) {
 		platform = platformSetting.Platform
 		siteDomain = platformSetting.Domain()
 
-		var provider deploy.Provider
-		switch platform {
-		case "github", "coding":
-			provider = deploy.NewGitProvider()
-		case "vercel":
-			proxyURL := ""
-			if platformSetting.ProxyEnabled {
-				proxyURL = platformSetting.ProxyURL
-			}
-			provider = deploy.NewVercelProvider(proxyURL)
-		case "netlify":
-			proxyURL := ""
-			if platformSetting.ProxyEnabled {
-				proxyURL = platformSetting.ProxyURL
-			}
-			provider = deploy.NewNetlifyProvider(proxyURL)
-		case "sftp":
-			if platformSetting.TransferProtocol() == "ftp" {
-				provider = deploy.NewFtpProvider()
-			} else {
-				provider = deploy.NewSftpProviderWithKnownHosts(s.knownHostsPath)
-			}
-		default:
-			provider = deploy.NewGitProvider()
-		}
+		provider := deploy.NewProvider(&platformSetting, s.knownHostsPath)
 
 		if err := deploy.PrepareCNAME(s.appDir, outputDir, &platformSetting, logger); err != nil {
 			errMsg := fmt.Sprintf("%s: %v", platform, err)
