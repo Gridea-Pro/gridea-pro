@@ -256,9 +256,15 @@ func (s *OAuthService) getStatus(providerID string) PlatformStatus {
 		return PlatformStatus{Connected: false}
 	}
 	meta := s.configMgr.GetPlatformMeta(providerID)
+	via := meta.ConnectedVia
+	if via == "" {
+		// 有凭证却没有连接记录，只能是手动填写的（授权登录一定会写记录），
+		// 例如旧版本保存的配置。不归为 manual 的话界面会显示成「未连接」。
+		via = "manual"
+	}
 	return PlatformStatus{
 		Connected:    true,
-		ConnectedVia: meta.ConnectedVia,
+		ConnectedVia: via,
 		Username:     meta.Username,
 		AvatarURL:    meta.AvatarURL,
 		Email:        meta.Email,
