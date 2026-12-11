@@ -220,3 +220,28 @@ func TestCOSAuthorizationShape(t *testing.T) {
 		t.Errorf("同样输入的签名应一致")
 	}
 }
+
+// 接口连不上时不能报「登录已失效」：用户会去重新授权，而真正的问题是网络。
+func TestEdgeOneUnreachableIsNotReportedAsLoginExpired(t *testing.T) {
+	f := &fakeEdgeOne{}
+	china := httptest.NewServer(f.apiHandler(t, false))
+	t.Cleanup(china.Close)
+	dead := httptest.NewServer(nil)
+	deadURL := dead.URL
+	dead.Close()
+
+	p := NewEdgeOneProvider("")
+	p.apiBases = []string{china.URL + "/v1", deadURL + "/v1"}
+	_, err := p.resolveBase(context.Background(), "eo-token")
+	if err == nil || strings.Contains(err.Error(), "登录已失效") || !strings.Contains(err.Error(), "网络") {
+		t.Fatalf("网络故障应报网络问题，实际: %v", err)
+	}
+
+	// 两个站点都明确拒绝令牌时才是登录失效
+	intlReject := httptest.NewServer(f.apiHandler(t, false))
+	t.Cleanup(intlReject.Close)
+	p.apiBases = []string{china.URL + "/v1", intlReject.URL + "/v1"}
+	if _, err := p.resolveBase(context.Background(), "eo-token"); err == nil || !strings.Contains(err.Error(), "登录已失效") {
+		t.Fatalf("令牌被拒应报登录失效，实际: %v", err)
+	}
+}
