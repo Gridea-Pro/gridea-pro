@@ -269,6 +269,8 @@
 .memo-item {
   padding: 24px 0;
   border-bottom: 1px solid var(--color-border);
+  /* 从搜索结果跳到 #memo-<id> 时，避开顶部固定导航栏 */
+  scroll-margin-top: 96px;
 }
 
 .memo-item:first-child {

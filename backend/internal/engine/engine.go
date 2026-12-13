@@ -401,7 +401,10 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 		{"闪念页", func() error { return s.pageRenderer.RenderMemos(ctx, buildDir, templateData) }},
 		{"主题页面", func() error { return s.pageRenderer.RenderThemePages(ctx, buildDir, templateData) }},
 		{"404页面", func() error { return s.pageRenderer.Render404(buildDir, templateData) }},
-		{"搜索数据(search.json)", func() error { return s.searchBuilder.RenderSearchJSON(buildDir, templateData) }},
+		{"搜索数据(search.json)", func() error {
+			includeMemos := s.pageRenderer.hasTemplate(templateData.ThemeConfig.ThemeName, "memos")
+			return s.searchBuilder.RenderSearchJSON(buildDir, templateData, includeMemos)
+		}},
 		{"RSS订阅(feed.xml)", func() error {
 			if !templateData.ThemeConfig.FeedEnabled {
 				return nil

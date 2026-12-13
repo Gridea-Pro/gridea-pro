@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,8 +32,12 @@ func (b *SearchIndexBuilder) SetManifest(m *RenderManifest) {
 	b.manifest = m
 }
 
+// memoSearchTitleLen 闪念没有标题，取正文开头这么多字作为搜索结果里的标题
+const memoSearchTitleLen = 30
+
 // RenderSearchJSON 生成搜索数据 /api/search.json
-func (b *SearchIndexBuilder) RenderSearchJSON(buildDir string, data *template.TemplateData) error {
+// includeMemos 为 true 时一并收录闪念；主题没有闪念页模板时应传 false，否则搜索结果会链到不存在的页面。
+func (b *SearchIndexBuilder) RenderSearchJSON(buildDir string, data *template.TemplateData, includeMemos bool) error {
 	var entries []searchEntry
 	for _, post := range data.Posts {
 		if post.HideInList {
@@ -52,12 +57,18 @@ func (b *SearchIndexBuilder) RenderSearchJSON(buildDir string, data *template.Te
 		}
 
 		entries = append(entries, searchEntry{
+			Type:    searchTypePost,
 			Title:   post.Title,
 			Link:    post.Link,
 			Date:    post.DateFormat,
 			Tags:    tagNames,
 			Content: plainContent,
 		})
+	}
+
+	postCount := len(entries)
+	if includeMemos {
+		entries = append(entries, memoSearchEntries(data)...)
 	}
 
 	jsonData, err := json.Marshal(entries)
@@ -70,8 +81,49 @@ func (b *SearchIndexBuilder) RenderSearchJSON(buildDir string, data *template.Te
 		return err
 	}
 
-	b.logger.Info(fmt.Sprintf("✅ 搜索数据生成成功 (%d 篇文章)", len(entries)))
+	b.logger.Info(fmt.Sprintf("✅ 搜索数据生成成功 (%d 篇文章, %d 条闪念)", postCount, len(entries)-postCount))
 	return b.manifest.WriteFile(filepath.Join(apiDir, "search.json"), jsonData, 0644)
+}
+
+// memoSearchEntries 把闪念转成搜索条目，链接指向闪念页里这条闪念的锚点 #memo-<id>。
+func memoSearchEntries(data *template.TemplateData) []searchEntry {
+	if len(data.Memos) == 0 {
+		return nil
+	}
+	memosPath := strings.Trim(data.ThemeConfig.MemosPath, "/")
+	if memosPath == "" {
+		memosPath = DefaultMemosPath
+	}
+	pageLink := "/" + memosPath + "/"
+
+	entries := make([]searchEntry, 0, len(data.Memos))
+	for _, memo := range data.Memos {
+		plainContent := stripHTMLForSearch(string(memo.Content))
+		if plainContent == "" {
+			continue
+		}
+		runes := []rune(plainContent)
+		title := plainContent
+		if len(runes) > memoSearchTitleLen {
+			title = string(runes[:memoSearchTitleLen]) + "…"
+		}
+		if len(runes) > 3000 {
+			plainContent = string(runes[:3000])
+		}
+		link := pageLink
+		if memo.ID != "" {
+			link += "#memo-" + url.PathEscape(memo.ID)
+		}
+		entries = append(entries, searchEntry{
+			Type:    searchTypeMemo,
+			Title:   title,
+			Link:    link,
+			Date:    memo.DateFormat,
+			Tags:    memo.Tags,
+			Content: plainContent,
+		})
+	}
+	return entries
 }
 
 // stripHTMLForSearch 移除 HTML 标签，返回纯文本（用于搜索索引）。
