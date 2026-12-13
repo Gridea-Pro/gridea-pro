@@ -126,6 +126,18 @@ func memoSearchEntries(data *template.TemplateData) []searchEntry {
 	return entries
 }
 
+// searchBlockTags 块级元素：前后各断开一次，避免相邻段落的文字粘在一起。
+// 行内元素（strong、a、code……）不断开，否则中文里加粗或链接的地方会多出空格。
+var searchBlockTags = map[string]bool{
+	"address": true, "article": true, "aside": true, "blockquote": true, "br": true,
+	"dd": true, "details": true, "div": true, "dl": true, "dt": true,
+	"figcaption": true, "figure": true, "footer": true, "h1": true, "h2": true,
+	"h3": true, "h4": true, "h5": true, "h6": true, "header": true, "hr": true,
+	"li": true, "main": true, "nav": true, "ol": true, "p": true, "pre": true,
+	"section": true, "summary": true, "table": true, "td": true, "th": true,
+	"tr": true, "ul": true,
+}
+
 // stripHTMLForSearch 移除 HTML 标签，返回纯文本（用于搜索索引）。
 func stripHTMLForSearch(s string) string {
 	doc, err := html.Parse(strings.NewReader(s))
@@ -138,6 +150,9 @@ func stripHTMLForSearch(s string) string {
 	extractText = func(n *html.Node) {
 		if n.Type == html.TextNode {
 			buf.WriteString(n.Data)
+		}
+		block := n.Type == html.ElementNode && searchBlockTags[n.Data]
+		if block {
 			buf.WriteByte(' ')
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
@@ -145,6 +160,9 @@ func stripHTMLForSearch(s string) string {
 				continue
 			}
 			extractText(c)
+		}
+		if block {
+			buf.WriteByte(' ')
 		}
 	}
 	extractText(doc)

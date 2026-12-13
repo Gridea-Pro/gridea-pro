@@ -844,9 +844,16 @@ func (r *PageRenderer) RenderFriends(ctx context.Context, buildDir string, data 
 
 // RenderMemos 渲染闪念页
 func (r *PageRenderer) RenderMemos(ctx context.Context, buildDir string, data *template.TemplateData) error {
+	_, err := r.RenderMemosPage(ctx, buildDir, data)
+	return err
+}
+
+// RenderMemosPage 渲染闪念页，并返回页面是否真正写出。
+// 主题缺少闪念模板或模板渲染失败时只记警告、返回 false，调用方据此避免生成指向闪念页的链接（如搜索数据）。
+func (r *PageRenderer) RenderMemosPage(ctx context.Context, buildDir string, data *template.TemplateData) (bool, error) {
 	select {
 	case <-ctx.Done():
-		return ctx.Err()
+		return false, ctx.Err()
 	default:
 	}
 
@@ -856,13 +863,13 @@ func (r *PageRenderer) RenderMemos(ctx context.Context, buildDir string, data *t
 	}
 	if !r.hasTemplate(data.ThemeConfig.ThemeName, "memos") {
 		r.warnMissingPageTemplate(data, "闪念", memosPath)
-		return nil
+		return false, nil
 	}
 
 	html, err := r.renderer.Render("memos", data)
 	if err != nil {
 		r.addWarning("闪念页渲染失败，已跳过：%v", err)
-		return nil
+		return false, nil
 	}
 	html = r.postProcess(html, "memos", "/"+memosPath+"/", nil, memosPageDesc(data))
 
@@ -873,11 +880,14 @@ func (r *PageRenderer) RenderMemos(ctx context.Context, buildDir string, data *t
 
 	memosDir := filepath.Join(buildDir, memosPath)
 	if err := os.MkdirAll(memosDir, 0755); err != nil {
-		return err
+		return false, err
 	}
 
+	if err := r.manifest.WriteFile(filepath.Join(memosDir, FileIndexHTML), buf.Bytes(), 0644); err != nil {
+		return false, err
+	}
 	r.logger.Info("✅ 闪念页渲染成功")
-	return r.manifest.WriteFile(filepath.Join(memosDir, FileIndexHTML), buf.Bytes(), 0644)
+	return true, nil
 }
 
 // Render404 渲染 404 页面
