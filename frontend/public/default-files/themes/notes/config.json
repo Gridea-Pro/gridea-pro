@@ -1,6 +1,7 @@
 {
   "name": "Notes",
   "version": "1.2.0",
+  "engine": "ejs",
   "author": "Eliauk",
   "credits": "原作：EryouHao（Gridea 原版主题）",
   "repository": "https://github.com/getgridea/gridea-theme-notes",
@@ -169,13 +170,6 @@
       "value": "",
       "type": "input",
       "note": "UA-xxxxxxxxx-x"
-    },
-    {
-      "name": "metaDescription",
-      "label": "Meta Description",
-      "group": "SEO",
-      "value": "",
-      "type": "input"
     }
   ]
 }

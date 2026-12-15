@@ -1,6 +1,7 @@
 {
   "name": "iNotes",
   "version": "1.0.0",
+  "engine": "go",
   "author": "Eliauk",
   "credits": "基于 Notes 主题",
   "description":"Notes 主题升级版",
@@ -170,13 +171,6 @@
       "value": "",
       "type": "input",
       "note": "UA-xxxxxxxxx-x"
-    },
-    {
-      "name": "metaDescription",
-      "label": "Meta Description",
-      "group": "SEO",
-      "value": "",
-      "type": "input"
     }
   ]
 }

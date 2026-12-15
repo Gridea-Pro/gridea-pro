@@ -41,7 +41,7 @@
 
 
 {% if post.link %}
-{% if not "about" in post.link %}
+{% if not ("about" in post.link) %}
 {% include "partials/post-tags.html" %}
 {% endif %}
 {% endif %}
@@ -52,8 +52,9 @@
 </div>
 
 {% if post.link %}
-{% if not "about" in post.link %}
+{% if not ("about" in post.link) %}
 {% include "partials/post-pagination.html" %}
+{% include "partials/post-related.html" %}
 {% endif %}
 {% endif %}
 

@@ -1402,6 +1402,84 @@ pre .token.property { color: #73daca; }
 }
 
 /* --------------------------------------------------------------------------
+   18b. Post Navigation & Related Posts
+   -------------------------------------------------------------------------- */
+.post-nav,
+.post-related {
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.post-nav + .post-nav {
+  margin-top: 1rem;
+  padding-top: 0;
+  border-top: none;
+}
+
+.post-nav-label {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-tertiary);
+  margin-bottom: 0.5rem;
+}
+
+.post-nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--text-primary);
+  transition: color var(--transition-fast);
+}
+
+.post-nav-link:hover {
+  color: var(--primary-color);
+}
+
+.post-nav-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.post-nav-arrow {
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.post-related-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.post-related-link {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  color: var(--text-primary);
+  transition: color var(--transition-fast);
+}
+
+.post-related-link:hover {
+  color: var(--primary-color);
+}
+
+.post-related-title {
+  font-family: var(--font-serif);
+}
+
+.post-related-date {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
    19. Dark Mode
    -------------------------------------------------------------------------- */
 @media (prefers-color-scheme: dark) {

@@ -771,6 +771,28 @@ td {
   font-weight: bold;
   letter-spacing: 0.02em;
 }
+.related-posts {
+  padding: 0 32px 24px;
+  text-align: center;
+}
+.related-posts .related-posts-title {
+  margin-bottom: 16px;
+  color: #343a40;
+  font-weight: lighter;
+}
+.related-posts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.related-posts li {
+  padding: 6px 0;
+}
+.related-posts time {
+  margin-left: 8px;
+  font-size: 13px;
+  color: #868e96;
+}
 #gitalk-container,
 #disqus_thread {
   padding: 24px 32px;

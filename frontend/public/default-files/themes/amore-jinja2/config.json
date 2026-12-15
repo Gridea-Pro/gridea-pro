@@ -24,14 +24,6 @@
       "note": "浏览器标签图标，推荐 .ico 或 .png"
     },
     {
-      "name": "footerInfo",
-      "label": "页脚信息",
-      "group": "基础设置",
-      "type": "textarea",
-      "value": "",
-      "note": "支持 HTML，显示在页脚"
-    },
-    {
       "name": "location",
       "label": "地理位置",
       "group": "首页信息",
