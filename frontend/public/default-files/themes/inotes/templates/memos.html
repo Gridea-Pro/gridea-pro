@@ -2,7 +2,6 @@
 
 <head>
     {{template "head" .}}
-    <meta name="description" content="{{or .Site.CustomConfig.metaDescription .ThemeConfig.SiteDescription}}" />
     {{/* 本页样式写在页面内：老站点升级时只会补上新增的模板文件，不会覆盖已有的 main.css */}}
     <style>
       .memos-page .post-info { padding-bottom: 8px; }

@@ -1,0 +1,10 @@
+{% if post.relatedPosts %}
+<div class="mod-post__related">
+    <h3 class="mod-post__related-title">推荐阅读</h3>
+    <ul>
+        {% for item in post.relatedPosts %}
+        <li><a href="{{ item.link }}">{{ item.title }}</a><time datetime="{{ item.dateFormat }}">{{ item.dateFormat }}</time></li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}

@@ -1308,6 +1308,29 @@ a.purple-link {
   display: inline-block;
   font-size: 22px;
 }
+.related-posts {
+  max-width: 720px;
+  margin: 32px auto 0;
+  text-align: center;
+}
+.related-posts .related-posts-title {
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: #999;
+}
+.related-posts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.related-posts li {
+  padding: 6px 0;
+}
+.related-posts time {
+  margin-left: 8px;
+  font-size: 13px;
+  color: #999;
+}
 .post-content h1,
 .post-content h2,
 .post-content h3,

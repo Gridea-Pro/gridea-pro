@@ -288,6 +288,7 @@ body {
 
 /* 卡片 hover：原硬编码 #161616（极深）在浅色下需反向 */
 .theme-light .post-nav-card:hover,
+.theme-light .related-card:hover,
 .theme-light .link-card:hover {
   background-color: #f0f0f2;
 }

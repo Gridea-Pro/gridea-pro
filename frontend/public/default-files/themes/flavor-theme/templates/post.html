@@ -1,14 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ post.title }} | {{ config.siteName }}{% endblock %}
 
-{% block head %}
-<meta property="og:title" content="{{ post.title }}" />
-<meta property="og:type" content="article" />
-{% if post.feature %}
-<meta property="og:image" content="{{ post.feature }}" />
-{% endif %}
-{% endblock %}
-
 {% block content %}
 <article class="article-container">
   <header class="article-header">
@@ -91,6 +83,28 @@
     </div>
     {% endif %}
   </nav>
+
+  {# ── 推荐阅读 ── #}
+  {% if post.relatedPosts %}
+  <section class="related-posts">
+    <h2 class="related-posts__heading section-title">推荐阅读</h2>
+    <div class="related-posts__grid">
+      {% for item in post.relatedPosts %}
+      <a href="{{ item.link }}" class="related-card">
+        {% if item.feature %}
+        <div class="related-card__img">
+          <img src="{{ item.feature }}" alt="{{ item.title }}" loading="lazy" />
+        </div>
+        {% endif %}
+        <div class="related-card__body">
+          <span class="related-card__title">{{ item.title }}</span>
+          <span class="related-card__date meta-text">{{ item.dateFormat }}</span>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
 
   {# ── 评论区 ── #}
   {% include "partials/comments.html" %}

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    {{template "head" .}}
+</head>
+
+<body>
+    <div class="main">
+        <div class="main-content">
+            {{template "header" .}}
+
+            <div style="padding: 80px 32px; text-align: center;">
+                <h1 style="margin: 0 0 16px; font-size: 64px; font-weight: bold;">404</h1>
+                <p style="margin: 0 0 32px; color: #868e96;">你要找的页面不存在</p>
+                <a href="{{.ThemeConfig.Domain}}/">返回首页</a>
+            </div>
+
+            {{template "footer" .}}
+        </div>
+    </div>
+</body>
+
+</html>

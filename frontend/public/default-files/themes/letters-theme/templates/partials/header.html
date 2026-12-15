@@ -15,11 +15,11 @@
 
       {# Built-in pages #}
       {% if theme_config.showMemos %}
-      <a href="{{ config.domain }}/memos">闪念</a>
+      <a href="{{ config.domain }}/{{ theme_config.memosPath|default:"memos" }}/">闪念</a>
       {% endif %}
 
       {% if theme_config.showLinks %}
-      <a href="{{ config.domain }}/links">友链</a>
+      <a href="{{ config.domain }}/{{ theme_config.linkPath|default:"links" }}/">友链</a>
       {% endif %}
 
       {# Search trigger #}
@@ -48,10 +48,10 @@
     <a href="{{ menu.link }}">{{ menu.name }}</a>
     {% endfor %}
     {% if theme_config.showMemos %}
-    <a href="{{ config.domain }}/memos">闪念</a>
+    <a href="{{ config.domain }}/{{ theme_config.memosPath|default:"memos" }}/">闪念</a>
     {% endif %}
     {% if theme_config.showLinks %}
-    <a href="{{ config.domain }}/links">友链</a>
+    <a href="{{ config.domain }}/{{ theme_config.linkPath|default:"links" }}/">友链</a>
     {% endif %}
     {% if theme_config.showSearch %}
     <a href="javascript:void(0)" onclick="openSearch(); toggleMobileMenu();">搜索</a>

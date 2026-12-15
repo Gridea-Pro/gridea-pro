@@ -185,14 +185,6 @@
       "type": "textarea",
       "value": "",
       "note": "追加到页面底部"
-    },
-    {
-      "name": "footerInfo",
-      "label": "页脚信息",
-      "group": "基础设置",
-      "type": "textarea",
-      "value": "",
-      "note": "支持 HTML"
     }
   ]
 }

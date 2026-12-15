@@ -9,7 +9,7 @@
       clientSecret: '{{ commentSetting.clientSecret }}',
       repo: '{{ commentSetting.repo }}',
       owner: '{{ commentSetting.owner }}',
-      admin: ['{{ commentSetting.admin }}'],
+      admin: '{% if commentSetting.admin %}{{ commentSetting.admin }}{% else %}{{ commentSetting.owner }}{% endif %}'.split(',').map(function (s) { return s.trim() }).filter(Boolean),
       id: location.pathname,
       distractionFreeMode: false
     });
