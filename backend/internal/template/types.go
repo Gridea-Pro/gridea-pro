@@ -164,7 +164,10 @@ type MemoView struct {
 	// CreatedAtISO 固定 YYYY-MM-DD 格式，供热力图/归档等需要稳定日期 key 的场景使用
 	// 不随用户配置的 DateFormat 变化
 	CreatedAtISO string `json:"createdAtISO"`
-	DateFormat   string `json:"dateFormat"`
+	// CreatedAtDateTime RFC3339 完整时间（含时分秒与时区），供主题显示精确时刻
+	// 或按访客本地时区格式化；CreatedAt/CreatedAtISO 语义不变
+	CreatedAtDateTime string `json:"createdAtDateTime"`
+	DateFormat        string `json:"dateFormat"`
 }
 
 // CategoryView 分类视图

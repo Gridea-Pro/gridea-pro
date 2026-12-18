@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"context"
 	"log/slog"
 	"testing"
+	"time"
 
 	"gridea-pro/backend/internal/domain"
 )
@@ -174,5 +176,37 @@ func TestConvertPost_CategoryLinkFollowsConfiguredPath(t *testing.T) {
 	view = b.convertPost(post, domain.ThemeConfig{CategoryPath: "topics"}, categoryByID, nil, nil, nil)
 	if view.Categories[0].Link != "/topics/tech/" {
 		t.Errorf("expected configured link /topics/tech/, got %q", view.Categories[0].Link)
+	}
+}
+
+type stubMemoRepo struct{ memos []domain.Memo }
+
+func (s stubMemoRepo) Create(ctx context.Context, memo *domain.Memo) error { return nil }
+func (s stubMemoRepo) Update(ctx context.Context, id string, memo *domain.Memo) error {
+	return nil
+}
+func (s stubMemoRepo) Delete(ctx context.Context, id string) error { return nil }
+func (s stubMemoRepo) GetByID(ctx context.Context, id string) (*domain.Memo, error) {
+	return nil, nil
+}
+func (s stubMemoRepo) List(ctx context.Context) ([]domain.Memo, error) { return s.memos, nil }
+func (s stubMemoRepo) SaveAll(ctx context.Context, memos []domain.Memo) error {
+	return nil
+}
+
+func TestBuildMemoViews_CreatedAtDateTimeHasTimeOfDay(t *testing.T) {
+	created := time.Date(2026, 12, 18, 15, 57, 36, 0, time.FixedZone("SGT", 8*3600))
+	b := newTestBuilder()
+	b.memoRepo = stubMemoRepo{memos: []domain.Memo{{ID: "m1", Content: "hi", CreatedAt: created}}}
+
+	views := b.buildMemoViews(context.Background(), domain.ThemeConfig{})
+	if len(views) != 1 {
+		t.Fatalf("expected 1 view, got %d", len(views))
+	}
+	if views[0].CreatedAtDateTime != "2026-12-18T15:57:36+08:00" {
+		t.Errorf("CreatedAtDateTime = %q, want RFC3339 with time of day", views[0].CreatedAtDateTime)
+	}
+	if views[0].CreatedAtISO != "2026-12-18" {
+		t.Errorf("CreatedAtISO changed: %q", views[0].CreatedAtISO)
 	}
 }
