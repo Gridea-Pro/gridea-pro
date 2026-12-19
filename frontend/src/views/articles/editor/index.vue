@@ -12,12 +12,12 @@
                 <TiptapEditor ref="tiptapEditor" v-model:value="form.content" :is-post-page="true"
                     :placeholder="$t('article.editorPlaceholder')"
                     class="post-editor" @focus="handleEditorFocus"
-                    @keydown="(e: KeyboardEvent) => handleInputKeydown(e, form.content)">
+                    @keydown="handleInputKeydown">
                     <template #header>
                         <input ref="titleInputRef" v-model="form.title"
                             class="post-title py-4 border-none pt-10 pb-2 bg-transparent focus:outline-none focus:ring-0 text-foreground placeholder:text-muted-foreground/50 font-bold"
                             :placeholder="$t('article.title')" @change="handleTitleChange" @focus="handleTitleFocus"
-                            @keydown="(e: KeyboardEvent) => handleInputKeydown(e, form.content)" />
+                            @keydown="handleInputKeydown" />
 
                         <div class="post-meta">
                             <span class="meta-item">
@@ -87,6 +87,7 @@ import { toast } from '@/helpers/toast'
 import { GenerateSlug } from '@/wailsjs/go/facade/AIFacade'
 import { EventsOn, EventsOff } from '@/wailsjs/runtime'
 import markdownIt from '@/helpers/markdown'
+import { useShortcuts } from '@/composables/useShortcuts'
 
 import { CalendarIcon, FolderIcon, TagIcon, DocumentTextIcon, ClockIcon } from '@heroicons/vue/24/outline'
 
@@ -102,6 +103,7 @@ import { useEditorHelper } from './composables/useEditorHelper'
 const props = defineProps<{
     visible: boolean
     articleFileName: string
+    initialHideInList?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -137,7 +139,10 @@ const {
     handleFileNameChange,
     formatForm,
     updateArticleSavedStatus,
-} = useArticleForm(() => props.articleFileName)
+} = useArticleForm(
+    () => props.articleFileName,
+    () => !!props.initialHideInList,
+)
 
 const articleSettingsVisible = ref(false)
 const showUnsavedDialog = ref(false)
@@ -174,6 +179,7 @@ const {
     saveDraft,
     publishPost,
     handleConfirmPublish,
+    normalSavePost,
     setupEvents,
     cleanupEvents,
 } = useArticleActions({
@@ -258,6 +264,35 @@ const handleCopyHtml = async () => {
         toast.error(t('editor.copyHtmlFailed'))
     }
 }
+
+// 编辑器作用域快捷键：在文章编辑期间激活 'editor' 作用域，
+// 优先级高于 global（并阻止编辑态误触全站部署、新建文章、切侧边栏等）。
+// macOS 原生菜单已绑定的快捷键通过 nativeMenuOwned 跳过前端分发，防止双触发。
+useShortcuts(
+    [
+        {
+            id: 'editor:save',
+            keys: 'Mod+S',
+            scope: 'editor',
+            allowInEditable: true,
+            nativeMenuOwned: true,
+            when: () => !showUnsavedDialog.value,
+            handler: () => {
+                void normalSavePost()
+            },
+        },
+        {
+            id: 'editor:toggle-preview',
+            keys: 'Mod+P',
+            scope: 'editor',
+            allowInEditable: true,
+            nativeMenuOwned: true,
+            when: () => !showUnsavedDialog.value,
+            handler: handleTogglePreview,
+        },
+    ],
+    { activateScope: 'editor' },
+)
 
 onMounted(() => {
     buildCurrentForm()

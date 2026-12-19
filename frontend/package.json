@@ -27,7 +27,8 @@
     "format:check": "prettier --check \"src/**/*.{vue,ts,js,json,css,less}\"",
     "test:md": "tsx scripts/md-roundtrip.mts",
     "test:md:posts": "tsx scripts/md-roundtrip.mts --posts",
-    "test:comment": "tsx scripts/comment-render.mts"
+    "test:comment": "tsx scripts/comment-render.mts",
+    "test:shortcuts": "tsx scripts/shortcuts.mts"
   },
   "dependencies": {
     "@ckpack/vue-color": "^1.6.0",

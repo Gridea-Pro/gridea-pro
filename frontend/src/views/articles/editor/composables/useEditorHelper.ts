@@ -50,13 +50,12 @@ export function useEditorHelper() {
     ga('Post', 'Post - click-preview-post', '')
   }
 
-  // ── 快捷键处理 ────────────────────────────────────────
-  const handleInputKeydown = (e: KeyboardEvent, content: string) => {
+  // ── 沉浸输入态检测 ────────────────────────────────────
+  // 快捷键（Ctrl+S / Ctrl+P 等）统一由 useShortcuts 分发，此处仅在普通打字时淡出顶栏，
+  // 避免按 Ctrl+S 保存后顶栏与返回按钮意外隐藏。
+  const handleInputKeydown = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
     entering.value = true
-    if (e.ctrlKey && e.key === 'p') {
-      e.preventDefault()
-      previewPost(content)
-    }
   }
 
   const handlePageMousemove = () => {
