@@ -526,7 +526,8 @@ func buildMenu(
 		viewMenu.AddSeparator()
 	}
 
-	viewMenu.AddText(T("view.toggleSidebar"), keys.CmdOrCtrl("b"), func(_ *menu.CallbackData) {
+	// Cmd+B 与富文本/源码编辑器的加粗快捷键冲突，改为行业通用的 Cmd+\
+	viewMenu.AddText(T("view.toggleSidebar"), keys.CmdOrCtrl("\\"), func(_ *menu.CallbackData) {
 		emitEvent("menu:toggle-sidebar")
 	})
 	viewMenu.AddText(T("view.togglePreview"), keys.CmdOrCtrl("p"), func(_ *menu.CallbackData) {
@@ -590,7 +591,8 @@ func buildMenu(
 	siteMenu.AddText(T("site.preview"), keys.CmdOrCtrl("r"), func(_ *menu.CallbackData) {
 		emitEvent("preview-site") // 复用已有事件
 	})
-	siteMenu.AddText(T("site.deploy"), keys.CmdOrCtrl("d"), func(_ *menu.CallbackData) {
+	// 使用 Cmd+Shift+D 避免写作时误触 Cmd+D 触发全站部署
+	siteMenu.AddText(T("site.deploy"), keys.Combo("d", keys.CmdOrCtrlKey, keys.ShiftKey), func(_ *menu.CallbackData) {
 		emitEvent("publish-site") // 复用已有事件
 	})
 	siteMenu.AddSeparator()

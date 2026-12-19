@@ -11,7 +11,7 @@
  * 从 ArticleUpdate.vue 精确迁移，零回归。
  */
 
-import { watch, onMounted, onUnmounted, type Ref, type ComputedRef } from 'vue'
+import { ref, watch, nextTick, type Ref, type ComputedRef, type WatchStopHandle } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSiteStore } from '@/stores/site'
 import { toast } from '@/helpers/toast'
@@ -29,7 +29,7 @@ interface UseArticleActionsOptions {
     changedAfterLastSave: Ref<boolean>
     articleSettingsVisible: Ref<boolean>
     formatForm: (published?: boolean) => facade.PostForm | undefined
-    updateArticleSavedStatus: () => void
+    updateArticleSavedStatus: (options?: { savedFileName?: string; markClean?: boolean }) => void
     onClose: () => void
     onFetchData: () => void
 }
@@ -104,8 +104,13 @@ export function useArticleActions(options: UseArticleActionsOptions) {
 
     // ── 静默保存 (Ctrl+S / 菜单) ──────────────────────────
 
+    let isSaving = false
+    const formVersion = ref(0)
+    let stopFormWatch: WatchStopHandle | null = null
+
     const normalSavePost = async () => {
-        // canSubmit 为 false 时（如标题为空）Cmd+S 之前完全静默，用户以为存了。给一条可见提示。
+        if (isSaving) return
+        // canSubmit 为 false 时（如标题或正文为空）Cmd/Ctrl+S 之前完全静默，用户以为存了。给一条可见提示。
         if (!canSubmit.value) {
             toast.error(t('article.saveBlocked'))
             return
@@ -113,14 +118,29 @@ export function useArticleActions(options: UseArticleActionsOptions) {
         const formData = formatForm()
         if (!formData) return
 
+        isSaving = true
         try {
-            await SavePostFromFrontend(formData)
-            updateArticleSavedStatus()
+            // 等待 formatForm 中首次生成 fileName 等响应式修改冲刷 watcher 后再记录版本号，
+            // 若保存请求在途期间用户继续编辑，保留脏标记避免漏存后续输入。
+            await nextTick()
+            const savedVersion = formVersion.value
+
+            const data = await SavePostFromFrontend(formData)
+            if (data && data.posts) siteStore.posts = data.posts as IPost[]
+            if (data && data.tags) siteStore.tags = data.tags as ITag[]
+
+            updateArticleSavedStatus({
+                savedFileName: formData.fileName,
+                markClean: formVersion.value === savedVersion,
+            })
+            toast.success(t('article.saveSuccess'))
             onFetchData()
         } catch (e) {
             // 保存失败前只有 console.error，用户以为存了就切站/关窗，改动丢失。改为可见报错。
             console.error(e)
             toast.error(t('article.saveFailed'))
+        } finally {
+            isSaving = false
         }
     }
 
@@ -144,9 +164,11 @@ export function useArticleActions(options: UseArticleActionsOptions) {
         })
 
         // 监听表单变更
-        watch(
+        stopFormWatch?.()
+        stopFormWatch = watch(
             () => form,
             () => {
+                formVersion.value += 1
                 changedAfterLastSave.value = true
             },
             { deep: true },
@@ -154,6 +176,8 @@ export function useArticleActions(options: UseArticleActionsOptions) {
     }
 
     const cleanupEvents = () => {
+        stopFormWatch?.()
+        stopFormWatch = null
         EventsOff('editor:save')
         EventsOff('app-post-created')
         EventsOff('image-uploaded')
