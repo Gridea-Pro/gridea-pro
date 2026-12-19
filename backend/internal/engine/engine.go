@@ -418,7 +418,13 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 			if !seoSetting.RobotsEnabled {
 				return nil
 			}
-			return s.seoGenerator.RenderRobotsTxt(buildDir, templateData, seoSetting.RobotsCustom)
+			return s.seoGenerator.RenderRobotsTxt(buildDir, templateData, seoSetting.RobotsCustom, seoSetting.AgentSearchEnabled)
+		}},
+		{"Agent 搜索端点(/.well-known/search)", func() error {
+			if !seoSetting.AgentSearchEnabled {
+				return nil
+			}
+			return s.seoGenerator.RenderAgentSearch(buildDir, templateData, themeConfig.SiteAuthor)
 		}},
 		{"Google 站长验证文件", func() error {
 			return s.seoGenerator.RenderGoogleVerificationFile(buildDir, seoSetting.GoogleSearchConsoleCode)
@@ -440,6 +446,7 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 				Summary:            summary,
 				Extra:              seoSetting.LlmsTxtExtra,
 				OptionalCategories: seoSetting.LlmsTxtOptionalCategories,
+				AgentSearch:        seoSetting.AgentSearchEnabled,
 			})
 		}},
 		{"PWA Manifest(manifest.json)", func() error {

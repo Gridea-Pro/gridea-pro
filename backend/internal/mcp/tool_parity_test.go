@@ -135,6 +135,19 @@ func TestSettingsSectionMasksAndKeepsSecrets(t *testing.T) {
 	if out, isErr := call(t, update, map[string]interface{}{"section": "seo", "configJson": `{"noSuchField":1}`}); !isErr {
 		t.Fatalf("unknown field must be rejected, got %s", out)
 	}
+
+	// Agent 搜索端点开关经 MCP seo section 读写（与桌面端同一份配置）
+	if out, isErr := call(t, update, map[string]interface{}{"section": "seo", "configJson": `{"agentSearchEnabled":true}`}); isErr {
+		t.Fatalf("enable agent search failed: %s", out)
+	}
+	out, _ = call(t, get, map[string]interface{}{"section": "seo"})
+	if !strings.Contains(out, `"agentSearchEnabled": true`) {
+		t.Fatalf("agentSearchEnabled not persisted: %s", out)
+	}
+	seo, err := svc.SeoSetting.GetSeoSetting(context.Background())
+	if err != nil || !seo.AgentSearchEnabled {
+		t.Fatalf("unexpected seo setting: %+v err=%v", seo, err)
+	}
 }
 
 func TestMergePatchMergesNestedObjects(t *testing.T) {

@@ -398,6 +398,8 @@
       "llmsTxtExtraDesc": "Va después del resumen del sitio. Usa listas o párrafos en Markdown para info del autor, enlaces clave o notas de cita (sin títulos #)",
       "llmsTxtOptional": "Categorías omitibles",
       "llmsTxtOptionalDesc": "Las categorías marcadas van a la sección «Optional» al final de llms.txt, que la IA puede omitir si tiene poco contexto",
+      "agentSearchEnabled": "Generar endpoint de búsqueda para agentes",
+      "agentSearchEnabledDesc": "Genera en cada renderizado un endpoint /.well-known/search (como Cloudflare Search for Agents), un search-index.json estático y metaetiquetas agent:* en cada página. El endpoint es una Cloudflare Pages Function y funciona al desplegar en Cloudflare Pages; en otros alojamientos estáticos solo se puede leer el índice",
       "llmsTxtOptionalEmpty": "Aún no hay categorías",
       "customHeadCode": "Código <head> personalizado",
       "customHeadCodePlaceholder": "HTML personalizado que se inserta antes de </head>",

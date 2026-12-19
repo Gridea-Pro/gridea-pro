@@ -398,6 +398,8 @@
       "llmsTxtExtraDesc": "사이트 소개 다음에 들어갑니다. 작성자 소개, 주요 링크, 인용 안내 등을 Markdown 목록이나 문단으로 작성하세요(# 제목 사용 금지)",
       "llmsTxtOptional": "건너뛸 수 있는 카테고리",
       "llmsTxtOptionalDesc": "선택한 카테고리는 llms.txt 끝의 「Optional」 섹션에 들어가며, AI의 컨텍스트가 부족하면 건너뛸 수 있습니다",
+      "agentSearchEnabled": "Agent 검색 엔드포인트 생성",
+      "agentSearchEnabledDesc": "렌더링할 때마다 /.well-known/search 엔드포인트(Cloudflare Search for Agents와 같은 형식)와 정적 색인 search-index.json을 생성하고 모든 페이지에 agent:* 발견 메타를 주입합니다. 엔드포인트는 Cloudflare Pages Function으로 Cloudflare Pages에 배포하면 동작하며, 다른 정적 호스팅에서는 색인 파일만 읽을 수 있습니다",
       "llmsTxtOptionalEmpty": "카테고리가 없습니다",
       "customHeadCode": "사용자 정의 <head> 코드",
       "customHeadCodePlaceholder": "</head> 앞에 삽입되는 사용자 정의 HTML",

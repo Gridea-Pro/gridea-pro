@@ -140,7 +140,7 @@ const maskedValue = "***"
 func settingsSections(svc *Services) map[string]settingsSection {
 	return map[string]settingsSection{
 		"seo": {
-			desc: "SEO: home title, meta description, Open Graph, JSON-LD, search console verification codes, analytics, sitemap/robots/llms.txt, custom head/body code",
+			desc: "SEO: home title, meta description, Open Graph, JSON-LD, search console verification codes, analytics, sitemap/robots/llms.txt, agentSearchEnabled (/.well-known/search endpoint for AI agents, needs Cloudflare Pages), custom head/body code",
 			load: func(ctx context.Context) (interface{}, error) { return svc.SeoSetting.GetSeoSetting(ctx) },
 			save: func(ctx context.Context, data []byte) error {
 				var v domain.SeoSetting
