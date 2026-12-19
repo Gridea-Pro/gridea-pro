@@ -47,6 +47,13 @@ type SeoSetting struct {
 	LlmsTxtExtra string `json:"llmsTxtExtra"`
 	// LlmsTxtOptionalCategories 归入「## Optional」的分类 slug：AI 上下文有限时可以跳过的内容。
 	LlmsTxtOptionalCategories []string `json:"llmsTxtOptionalCategories"`
+	// AgentSearchEnabled 生成 Agent 搜索端点 /.well-known/search（形状对齐
+	// Cloudflare Search for Agents）：渲染时写出静态索引 search-index.json 与
+	// Cloudflare Pages Function，并在每页 head 注入 agent:* 发现 meta、
+	// 在 llms.txt / robots.txt 里加指引。端点需要 Pages Functions 运行时
+	// （部署到 Cloudflare Pages 后生效），默认关闭，避免在不支持的平台上
+	// 留下指向 404 的发现 meta。
+	AgentSearchEnabled bool `json:"agentSearchEnabled"`
 
 	// —— 自定义代码注入 ——
 	CustomHeadCode      string `json:"customHeadCode"`

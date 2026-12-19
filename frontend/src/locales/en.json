@@ -383,6 +383,8 @@
       "llmsTxtExtraDesc": "Placed after the site summary. Use Markdown lists or paragraphs for author info, key links or citation notes (no # headings)",
       "llmsTxtOptional": "Skippable categories",
       "llmsTxtOptionalDesc": "Checked categories go into the \"Optional\" section at the end of llms.txt, which AI may skip when its context is limited. Good for content outside your site's main topics",
+      "agentSearchEnabled": "Generate agent search endpoint",
+      "agentSearchEnabledDesc": "Generate a /.well-known/search endpoint (shaped like Cloudflare Search for Agents) plus a static search-index.json on every render, and inject agent:* discovery meta tags into every page. The endpoint is a Cloudflare Pages Function and works once deployed to Cloudflare Pages; on other static hosts only the index file is readable",
       "llmsTxtOptionalEmpty": "No categories yet",
       "customHeadCode": "Custom <head> Code",
       "customHeadCodePlaceholder": "Custom HTML injected before </head>",

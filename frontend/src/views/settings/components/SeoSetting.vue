@@ -221,6 +221,8 @@ const fields = computed<FieldDef[]>(() => [
     desc: t('settings.seo.llmsTxtExtraDesc') },
   { group: 'indexing', name: 'llmsTxtOptionalCategories', type: 'category-multi',
     label: t('settings.seo.llmsTxtOptional'), desc: t('settings.seo.llmsTxtOptionalDesc') },
+  { group: 'indexing', name: 'agentSearchEnabled', type: 'switch',
+    label: t('settings.seo.agentSearchEnabled'), desc: t('settings.seo.agentSearchEnabledDesc') },
 
   // —— 自定义代码 ——
   { group: 'custom', name: 'customHeadCode', type: 'textarea',
@@ -264,6 +266,7 @@ const form = reactive<Record<string, any>>({
   llmsTxtEnabled: true,
   llmsTxtExtra: '',
   llmsTxtOptionalCategories: [] as string[],
+  agentSearchEnabled: false,
   customHeadCode: '',
   customBodyStartCode: '',
   customBodyEndCode: '',

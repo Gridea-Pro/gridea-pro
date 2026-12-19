@@ -16,6 +16,7 @@ type LlmsTxtOptions struct {
 	Summary            string   // 简介（blockquote）：SEO 站点描述，空则用站点描述
 	Extra              string   // 补充说明（Markdown），原样放在简介之后
 	OptionalCategories []string // 归入「## Optional」的分类 slug
+	AgentSearch        bool     // 附 Agent 搜索端点（/.well-known/search）指引段
 }
 
 // BuildLlmsTxt 按 llmstxt.org 的格式生成内容：
@@ -105,6 +106,11 @@ func BuildLlmsTxt(data *template.TemplateData, opt LlmsTxtOptions) string {
 			sb.WriteString(line(p))
 		}
 		sb.WriteString("\n")
+	}
+	if opt.AgentSearch {
+		sb.WriteString("## Agent search\n\n")
+		fmt.Fprintf(&sb, "- Search endpoint: `GET %s` returns Markdown excerpts with source links; query with keywords or a natural-language question instead of crawling individual pages.\n\n",
+			AgentSearchEndpoint(data.ThemeConfig.Domain))
 	}
 	return strings.TrimRight(sb.String(), "\n") + "\n"
 }
