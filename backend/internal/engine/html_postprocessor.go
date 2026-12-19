@@ -177,6 +177,15 @@ func (p *HtmlPostProcessor) injectSeo(html, pageType, pageURL string, post *temp
 		sb.WriteString(fmt.Sprintf(`<link rel="canonical" href="%s">`+"\n", escapeAttr(fullURL)))
 	}
 
+	// Agent 搜索端点发现 meta（形状对齐 Cloudflare Search for Agents）。
+	// 主题已自带 agent:endpoint 时以主题为准，不重复注入。
+	if p.seoSetting.AgentSearchEnabled && !strings.Contains(html, `name="agent:endpoint"`) {
+		sb.WriteString(`<meta name="agent:instructions" content="Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.">` + "\n")
+		sb.WriteString(fmt.Sprintf(`<meta name="agent:endpoint" content="%s">`+"\n", escapeAttr(AgentSearchEndpoint(p.domain))))
+		sb.WriteString(`<meta name="agent:method" content="GET">` + "\n")
+		sb.WriteString(`<meta name="agent:documentation" content="https://developers.cloudflare.com/ai-search/how-to/search-for-agents/">` + "\n")
+	}
+
 	// JSON-LD
 	if p.seoSetting.EnableJsonLD {
 		sb.WriteString(p.buildJsonLD(pageType, fullURL, post, description))
