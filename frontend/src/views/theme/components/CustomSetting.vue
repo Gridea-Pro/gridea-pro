@@ -99,33 +99,11 @@
                   <Textarea v-model="form[item.name]" rows="4" />
                 </div>
 
-                <!-- Picture Upload -->
-                <div v-if="['picture-upload', 'picture', 'image'].includes(item.type)" class="space-y-3">
-                  <Input v-model="form[item.name]" :placeholder="t('settings.theme.imageUrlPlaceholder')" class="max-w-sm" />
-                  <div class="flex items-start gap-4">
-                    <div
-                      class="w-24 h-24 border border-dashed border-input rounded-lg flex items-center justify-center cursor-pointer hover:border-primary transition-colors relative overflow-hidden bg-background shrink-0"
-                      @mouseenter="($event.currentTarget as HTMLElement).querySelector('.delete-btn')?.classList.remove('hidden')"
-                      @mouseleave="($event.currentTarget as HTMLElement).querySelector('.delete-btn')?.classList.add('hidden')"
-                      @click="handleImageUpload(item.name)">
-                      <img v-if="form[item.name]" :src="getImageUrl(form[item.name])"
-                        class="w-full h-full object-cover" />
-                      <div v-else class="flex flex-col items-center text-muted-foreground">
-                        <Upload class="w-6 h-6 mb-1" />
-                      </div>
-                      <!-- 悬浮删除/重置按钮 -->
-                      <div v-if="form[item.name]"
-                        class="delete-btn hidden absolute top-1 right-1 bg-destructive hover:bg-destructive/90 text-white rounded-full w-5 h-5 flex items-center justify-center z-10 shadow-sm border border-white transition-colors cursor-pointer"
-                        :title="t('settings.theme.removeImage')" @click.stop="resetFormItem(item.name)">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
-                          class="w-3.5 h-3.5">
-                          <path
-                            d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
-                        </svg>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <ThemeImageField
+                  v-if="['picture-upload', 'picture', 'image'].includes(item.type)"
+                  v-model="form[item.name]" class="max-w-sm"
+                  :label="item.label || item.name" :default-value="item.value"
+                  :image-url="getImageUrl" :pick-image="pickImage" />
 
                 <!-- Markdown：复用编辑器的 CodeMirror 源码栏（此前是 Monaco，
                      为一个零主题使用的字段类型扛了 154 MB 依赖，已移除）。
@@ -164,7 +142,7 @@
 
 <script lang="ts" setup>
 import { ref, reactive, computed, onMounted, watch } from 'vue'
-import { Upload, RotateCcw } from '@lucide/vue'
+import { RotateCcw } from '@lucide/vue'
 import type { IThemeConfigItem } from '@/interfaces/theme'
 import { useI18n } from 'vue-i18n'
 import { saveErrorMessage } from '@/helpers/error-i18n'
@@ -176,6 +154,7 @@ import FooterBox from '@/components/FooterBox/index.vue'
 import ColorCard from '@/components/ColorCard/index.vue'
 import ArticleSelectCard from '@/views/articles/list/components/ArticleSelectCard.vue'
 import ThemeArrayEditor from './ThemeArrayEditor.vue'
+import ThemeImageField from './ThemeImageField.vue'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -296,15 +275,5 @@ const pickImage = async () => {
   } catch (error) {
     toast.error(`${t('settings.theme.uploadFailed')}: ${error}`)
   }
-}
-
-const handleImageUpload = async (name: string) => {
-  const url = await pickImage()
-  if (url) form[name] = url
-}
-
-const resetFormItem = (name: string) => {
-  const original = currentThemeConfig.value.find(item => item.name === name)
-  if (original) form[name] = original.value
 }
 </script>
