@@ -148,7 +148,7 @@ import { useI18n } from 'vue-i18n'
 import { saveErrorMessage } from '@/helpers/error-i18n'
 import { useSiteStore } from '@/stores/site'
 import { toast } from '@/helpers/toast'
-import { postUrl } from '@/helpers/postUrl'
+import { postBaseUrl, postUrl } from '@/helpers/postUrl'
 import SourceEditor from '@/components/editor/SourceEditor.vue'
 import FooterBox from '@/components/FooterBox/index.vue'
 import ColorCard from '@/components/ColorCard/index.vue'
@@ -199,11 +199,15 @@ watch(groups, (newVal) => {
   }
 }, { immediate: true })
 
+const postBase = computed(() => postBaseUrl(
+  siteStore.themeConfig.domain, siteStore.getPlatformConfig('cname'), siteStore.currentDomain
+))
+
 const postsWithLink = computed(() => siteStore.posts
   .filter((post) => post.published && post.fileName)
   .map((post) => ({
     title: post.title,
-    link: postUrl(siteStore.currentDomain, siteStore.themeConfig.postPath, post.fileName).replace(/\/?$/, '/'),
+    link: postUrl(postBase.value, siteStore.themeConfig.postPath, post.fileName).replace(/\/?$/, '/'),
   })))
 
 const getImageUrl = (path: string) => {

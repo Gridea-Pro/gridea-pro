@@ -29,6 +29,7 @@ export interface ITheme {
   themeName: string
   postPageSize: number
   archivesPageSize: number
+  domain?: string
   siteName: string
   siteAuthor: string
   siteEmail?: string

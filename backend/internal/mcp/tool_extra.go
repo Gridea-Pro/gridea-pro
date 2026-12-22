@@ -55,7 +55,8 @@ func uploadImageHandler(posts *service.PostService, hosting *service.ImageHostin
 
 func updateThemeCustomConfigTool() mcp.Tool {
 	return mcp.NewTool("update_theme_custom_config",
-		mcp.WithDescription("Update the current theme's own settings (the theme's \"Custom Config\" page). Pass only the keys to change; other keys keep their values. Valid keys are the 'name' fields in the theme's customConfig schema from list_themes; current values are in get_theme_config.customConfig."),
+		mcp.WithDescription("Update the current theme's own settings (the theme's \"Custom Config\" page). Pass only the keys to change; other keys keep their values. Valid keys are the 'name' fields in the theme's customConfig schema from list_themes; read get_theme_config.customConfig first. Arrays replace the whole list, including each row. Send every row and preserve its fields. Article pickers store URLs, not titles or IDs."),
+		mcp.WithBoolean("confirmArrayShrink", mcp.Description("Set true only when the user intends to shorten or clear a list.")),
 		mcp.WithString("configJson", mcp.Description("JSON object of keys to change, e.g. {\"showToc\": false}"), mcp.Required()),
 	)
 }
@@ -75,17 +76,16 @@ func updateThemeCustomConfigHandler(s *service.ThemeService) server.ToolHandlerF
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to load theme config: %v", err)), nil
 		}
-		if keys := themeSchemaKeys(ctx, s, current.ThemeName); len(keys) > 0 {
-			var unknown []string
-			for k := range patch {
-				if !keys[k] {
-					unknown = append(unknown, k)
-				}
-			}
-			if len(unknown) > 0 {
-				sort.Strings(unknown)
-				return mcp.NewToolResultError(fmt.Sprintf("Theme '%s' has no setting named: %s. Check the customConfig schema in list_themes.", current.ThemeName, strings.Join(unknown, ", "))), nil
-			}
+		if len(patch) == 0 {
+			return mcp.NewToolResultError("configJson must be a non-empty JSON object"), nil
+		}
+		themes, err := s.LoadThemes(ctx)
+		if err != nil {
+			return mcp.NewToolResultError(fmt.Sprintf("Failed to load theme schema: %v", err)), nil
+		}
+		confirm, _ := request.GetArguments()["confirmArrayShrink"].(bool)
+		if err := validateThemePatch(themes, current, patch, confirm); err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
 		}
 
 		merged := make(map[string]interface{}, len(current.CustomConfig)+len(patch))
@@ -100,29 +100,6 @@ func updateThemeCustomConfigHandler(s *service.ThemeService) server.ToolHandlerF
 		}
 		return mcp.NewToolResultText(fmt.Sprintf("Theme '%s' settings updated: %s", current.ThemeName, strings.Join(sortedKeys(patch), ", "))), nil
 	}
-}
-
-// themeSchemaKeys 主题声明的自定义设置项名称；主题没有声明时返回空，不做校验。
-func themeSchemaKeys(ctx context.Context, s *service.ThemeService, themeName string) map[string]bool {
-	themes, err := s.LoadThemes(ctx)
-	if err != nil {
-		return nil
-	}
-	for _, t := range themes {
-		if t.Folder != themeName {
-			continue
-		}
-		keys := map[string]bool{}
-		for _, item := range t.CustomConfig {
-			if m, ok := item.(map[string]interface{}); ok {
-				if name, _ := m["name"].(string); name != "" {
-					keys[name] = true
-				}
-			}
-		}
-		return keys
-	}
-	return nil
 }
 
 // --- Other settings pages ---
