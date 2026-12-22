@@ -79,3 +79,46 @@ active = 'B'
 await assert.rejects(stale, /site changed/)
 assert.deepEqual(stored.llmsTxtOptionalCategories, [])
 console.log('SEO/GEO 草稿隔离、并发修改、切站保护与失败重试通过')
+
+// 恢复焦点时只更新未编辑项。外部改动与草稿一致时无需再次写入。
+active = 'A'
+stored.homeTitle = 'MCP 更新标题'
+await editor.load()
+assert.equal(editor.form.homeTitle, 'MCP 更新标题')
+assert.deepEqual(editor.form.llmsTxtOptionalCategories, ['later'])
+stored.llmsTxtOptionalCategories = ['later']
+await editor.load()
+assert.equal(await editor.save([...geo]), false)
+editor.form.homeTitle = '桌面草稿'
+stored.homeTitle = '同时修改'
+await editor.load()
+assert.equal(editor.form.homeTitle, '桌面草稿')
+assert.equal(await editor.save(['homeTitle']), false)
+assert.equal(editor.conflicts.get('homeTitle'), '同时修改')
+stored.homeTitle = '桌面草稿'
+await editor.load()
+assert.equal(editor.conflicts.size, 0)
+assert.equal(await editor.save(['homeTitle']), false)
+
+// 保存过程中即使旧读取迟到，也不能让刚保存的字段回退。
+let releaseRead: (() => void) | undefined
+let delayed = false
+const racing = useSearchEditor('A', async () => {
+  const snapshot = structuredClone(stored)
+  if (delayed) await new Promise<void>(resolve => { releaseRead = resolve })
+  return snapshot
+}, async (_, __, patch) => {
+  stored = { ...stored, ...patch }
+  return structuredClone(stored)
+})
+await racing.load()
+delayed = true
+const pending = racing.load()
+assert.equal(pending, racing.load())
+racing.form.homeTitle = '保存后保留'
+assert.equal(await racing.save(['homeTitle']), true)
+releaseRead!()
+await pending
+assert.equal(racing.form.homeTitle, '保存后保留')
+assert.equal(await racing.save(['homeTitle']), false)
+console.log('外部刷新、相同修改自动收敛与读取迟到保护通过')

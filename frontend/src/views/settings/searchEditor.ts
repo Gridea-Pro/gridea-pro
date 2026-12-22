@@ -20,14 +20,34 @@ export function useSearchEditor<T extends object>(
     form[name] = value
   }
 
+  // 重新进入设置或窗口恢复焦点时，合并 MCP 等其他来源的改动。
+  // 已编辑的字段保留草稿和最初的比较值，直到用户保存或双方已一致。
+  function reconcile(name: string, value: unknown) {
+    const current = JSON.stringify(form[name])
+    const latest = JSON.stringify(value)
+    if (!baseline.has(name) || current === baseline.get(name) || current === latest) {
+      conflicts.delete(name)
+      accept(name, value)
+    } else if (conflicts.has(name)) {
+      if (latest === baseline.get(name)) conflicts.delete(name)
+      else conflicts.set(name, value)
+    }
+  }
+
   function load() {
-    if (ready.value) return
-    loading ??= read(site).then(settings => {
+    if (saving.value) return
+    if (loading) return loading
+    const request = read(site).then(settings => {
+      // 保存开始前发出的读取可能比写入更晚返回。
+      if (loading !== request) return
       if (!settings) throw new Error('Missing search settings')
-      for (const [name, value] of Object.entries(settings)) accept(name, value)
+      for (const [name, value] of Object.entries(settings)) reconcile(name, value)
       ready.value = true
-    }).finally(() => { loading = undefined })
-    return loading
+    }).finally(() => {
+      if (loading === request) loading = undefined
+    })
+    loading = request
+    return request
   }
 
   function resolve(name: string, keepDraft: boolean) {
@@ -48,6 +68,7 @@ export function useSearchEditor<T extends object>(
       original[name] = JSON.parse(baseline.get(name)!)
       patch[name] = JSON.parse(JSON.stringify(form[name]))
     }
+    loading = undefined
     saving.value = true
     try {
       const result = await write(site, original, patch)
@@ -57,8 +78,8 @@ export function useSearchEditor<T extends object>(
         if (Object.prototype.hasOwnProperty.call(patch, name)) {
           baseline.set(name, JSON.stringify(value))
           if (current === JSON.stringify(patch[name])) form[name] = value
-        } else if (!conflicts.has(name) && current === baseline.get(name)) {
-          accept(name, value)
+        } else {
+          reconcile(name, value)
         }
       }
       return true

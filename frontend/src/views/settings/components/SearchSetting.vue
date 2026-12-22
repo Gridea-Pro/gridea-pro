@@ -1,14 +1,14 @@
 <template>
   <p v-if="loadFailed" role="alert" class="p-6 text-sm text-destructive">{{ t('settings.loadFailedNoSave') }}</p>
   <div v-else-if="ready" class="@container flex h-full flex-col">
-    <div class="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col @2xl:flex-row">
+    <div class="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col @lg:flex-row">
       <nav
         :aria-label="t(`settings.${section}.title`)"
-        class="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-4 py-2 @2xl:my-8 @2xl:w-48 @2xl:flex-col @2xl:overflow-y-auto @2xl:border-r @2xl:border-b-0 @2xl:px-5 @2xl:py-0">
+        class="my-6 hidden w-36 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border px-3 @lg:flex @2xl:my-8 @2xl:w-48 @2xl:px-5">
         <button
           v-for="g in groups" :key="g.key" type="button"
           :aria-current="activeGroup === g.key ? 'true' : undefined"
-          class="flex min-h-10 shrink-0 cursor-pointer items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap transition-colors @2xl:whitespace-normal"
+          class="flex min-h-10 shrink-0 cursor-pointer items-center justify-between gap-1 rounded-md px-2 py-2 text-left text-sm [overflow-wrap:anywhere] transition-colors @2xl:gap-2 @2xl:px-3"
           :class="activeGroup === g.key
             ? 'bg-primary/10 font-medium text-primary'
             : 'text-muted-foreground hover:bg-primary/10 hover:text-foreground'"
@@ -20,7 +20,28 @@
         </button>
       </nav>
 
-      <div ref="content" class="min-w-0 flex-1 overflow-y-auto px-5 py-6 @2xl:px-9 @2xl:py-8">
+      <div class="px-5 pt-5 @lg:hidden">
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            class="flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring">
+            {{ groups.find(g => g.key === activeGroup)?.label }}
+            <ChevronDown class="size-4 shrink-0" />
+            <AlertCircle v-if="conflictGroups.size" class="size-3.5 text-destructive" :aria-label="t('settings.searchConflict')" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" class="min-w-44">
+            <DropdownMenuItem
+              v-for="g in groups" :key="g.key" class="cursor-pointer gap-3 py-2"
+              :class="{ 'text-primary font-medium': activeGroup === g.key }"
+              @select="activeGroup = g.key">
+              <span class="flex-1">{{ g.label }}</span>
+              <AlertCircle v-if="conflictGroups.has(g.key)" class="size-3.5 text-destructive" :aria-label="t('settings.searchConflict')" />
+              <Check v-if="g.key === activeGroup" class="size-4" />
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <div ref="content" class="min-w-0 flex-1 overflow-y-auto px-5 py-5 @lg:py-6 @2xl:px-9 @2xl:py-8">
         <div class="space-y-6">
           <div v-for="field in activeFields" :key="field.name" class="min-w-0 space-y-2">
             <div class="flex items-center justify-between gap-4">
@@ -116,11 +137,12 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, onMounted, nextTick, watch } from 'vue'
-import { AlertCircle, Upload } from '@lucide/vue'
+import { ref, computed, onMounted, onActivated, onDeactivated, onUnmounted, nextTick, watch } from 'vue'
+import { AlertCircle, Check, ChevronDown, Upload } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from '@/helpers/toast'
 import { Input } from '@/components/ui/input'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
@@ -263,7 +285,10 @@ const content = ref<HTMLElement | null>(null)
 const conflictGroups = computed(() => new Set(
   fields.value.filter(field => props.editor.conflicts.has(field.name)).map(field => field.group),
 ))
-watch(activeGroup, () => { content.value?.scrollTo(0, 0) })
+watch(activeGroup, () => {
+  content.value?.scrollTo(0, 0)
+  refresh()
+})
 
 const conflictValue = (name: string) => {
   const value = props.editor.conflicts.get(name)
@@ -277,15 +302,35 @@ const conflictValue = (name: string) => {
 const invalidUrl = ref(false)
 const loadFailed = ref(false)
 
-onMounted(async () => {
+let listening = false
+async function refresh() {
   try {
     await props.editor.load()
+    loadFailed.value = false
   } catch (e) {
-    loadFailed.value = true
+    // 刷新失败仍保留可见草稿，保存时仓库会再次比对最新值。
     console.error('Failed to load search settings', e)
-    toast.error(t('settings.loadFailedNoSave'))
+    if (!ready.value) {
+      loadFailed.value = true
+      toast.error(t('settings.loadFailedNoSave'))
+    }
   }
-})
+}
+
+function startRefresh() {
+  if (listening) return
+  listening = true
+  window.addEventListener('focus', refresh)
+  refresh()
+}
+function stopRefresh() {
+  listening = false
+  window.removeEventListener('focus', refresh)
+}
+onMounted(startRefresh)
+onActivated(startRefresh)
+onDeactivated(stopRefresh)
+onUnmounted(stopRefresh)
 
 const submit = async () => {
   try {
