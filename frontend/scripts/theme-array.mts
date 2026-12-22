@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { findPostByLink } from '../src/helpers/postUrl.ts'
+import { findPostByLink, postBaseUrl, postUrl } from '../src/helpers/postUrl.ts'
 import { newThemeRow, optionIndex } from '../src/views/theme/components/themeArray.ts'
 
 const fields = [
@@ -40,3 +40,11 @@ assert.equal(findPostByLink(posts, 'https://other.example/post/story/'), undefin
 assert.equal(findPostByLink(posts, '/unknown/'), undefined)
 assert.equal(findPostByLink(posts, ''), undefined)
 console.log('文章标题回显与外站链接隔离检查通过')
+
+const platform = 'https://example.github.io'
+const base = postBaseUrl('https://example.org', 'alias.example.org', platform)
+assert.equal(findPostByLink(posts, postUrl(base, 'post', 'story')), posts[0])
+assert.equal(postBaseUrl('', 'example.org', platform), 'https://example.org')
+assert.equal(postBaseUrl(undefined, '', platform), platform)
+assert.equal(postBaseUrl('', '', 'example.org/blog'), 'https://example.org/blog')
+assert.equal(postBaseUrl('', '', ''), '')
