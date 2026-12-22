@@ -33,8 +33,8 @@ func (g *SeoGenerator) SetManifest(m *RenderManifest) {
 
 // RenderRobotsTxt 自动生成 robots.txt。
 // custom 非空时直接以其作为完整内容（用户接管 robots.txt 全部内容）；为空时使用默认模板。
-// agentSearch 开启时在默认模板末尾附 Agent 搜索端点指引（自定义内容不改动）。
-func (g *SeoGenerator) RenderRobotsTxt(buildDir string, data *template.TemplateData, custom string, agentSearch bool) error {
+// Agent 搜索开启时在默认模板末尾附 Agent 搜索端点指引（自定义内容不改动）。
+func (g *SeoGenerator) RenderRobotsTxt(buildDir string, data *template.TemplateData, custom string) error {
 	var content string
 	if strings.TrimSpace(custom) != "" {
 		content = strings.TrimRight(custom, "\n") + "\n"
@@ -45,8 +45,8 @@ func (g *SeoGenerator) RenderRobotsTxt(buildDir string, data *template.TemplateD
 		if domainUrl := strings.TrimRight(data.ThemeConfig.Domain, "/"); domainUrl != "" {
 			sb.WriteString(fmt.Sprintf("\nSitemap: %s/sitemap.xml\n", domainUrl))
 		}
-		if agentSearch {
-			fmt.Fprintf(&sb, "# Agent search: %s\n", AgentSearchEndpoint(data.ThemeConfig.Domain))
+		if data.ThemeConfig.AgentSearchEndpoint != "" {
+			fmt.Fprintf(&sb, "# Agent search: %s\n", data.ThemeConfig.AgentSearchEndpoint)
 		}
 		content = sb.String()
 	}

@@ -414,7 +414,9 @@
       "llmsTxtOptional": "건너뛸 수 있는 카테고리",
       "llmsTxtOptionalDesc": "선택한 카테고리는 llms.txt 끝의 「Optional」 섹션에 들어가며, AI의 컨텍스트가 부족하면 건너뛸 수 있습니다",
       "agentSearchEnabled": "Agent 검색 엔드포인트 생성",
-      "agentSearchEnabledDesc": "search-index.json을 생성하고 /.well-known/search를 페이지에 표시합니다. 사이트 도메인에서 Cloudflare Pages, Cloudflare Workers 또는 EdgeOne 함수를 실행할 때만 켜세요. GitHub Pages만으로는 검색할 수 없습니다.",
+      "agentSearchEnabledDesc": "공개 색인과 검색 함수를 생성합니다. GitHub Pages 같은 정적 호스팅에서는 검색 서비스를 별도로 배포하고 아래에 URL을 입력하세요.",
+      "agentSearchUrl": "사용자 지정 에이전트 검색 URL",
+      "agentSearchUrlDesc": "경로가 있는 HTTPS URL을 입력하세요. 인증 정보, 쿼리, 프래그먼트는 제외합니다. 비워 두면 이 사이트의 /.well-known/search를 사용합니다. 쿼리는 자동으로 추가됩니다.",
       "llmsTxtOptionalEmpty": "카테고리가 없습니다",
       "saveSuccess": "GEO 설정이 저장되었습니다",
       "saveFailed": "GEO 설정 저장에 실패했습니다"

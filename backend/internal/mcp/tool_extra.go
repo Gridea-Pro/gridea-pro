@@ -117,10 +117,35 @@ const maskedValue = "***"
 func settingsSections(svc *Services) map[string]settingsSection {
 	return map[string]settingsSection{
 		"seo": {
-			desc: "SEO: home title, meta description, Open Graph, JSON-LD, search console verification codes, analytics, sitemap/robots/llms.txt, agentSearchEnabled (/.well-known/search endpoint for AI agents, requires same-origin functions on Cloudflare Pages, Workers or EdgeOne), custom head/body code",
+			desc: "SEO: home title, meta description, Open Graph, JSON-LD, search console verification codes, analytics, sitemap/robots, custom head/body code. Includes GEO fields for compatibility; use geo for llms.txt and Agent search",
 			load: func(ctx context.Context) (interface{}, error) { return svc.SeoSetting.GetSeoSetting(ctx) },
 			save: func(ctx context.Context, data []byte) error {
 				var v domain.SeoSetting
+				if err := json.Unmarshal(data, &v); err != nil {
+					return err
+				}
+				return svc.SeoSetting.SaveSeoSetting(ctx, v)
+			},
+		},
+		"geo": {
+			desc: "GEO: llmsTxtEnabled, llmsTxtExtra, llmsTxtOptionalCategories, agentSearchEnabled, agentSearchUrl. Use a full public HTTPS endpoint with a path and no credentials, query or fragment. Empty uses the site /.well-known/search. The generator adds ?q={query}. The service must already be deployed.",
+			load: func(ctx context.Context) (interface{}, error) {
+				v, err := svc.SeoSetting.GetSeoSetting(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{
+					"llmsTxtEnabled": v.LlmsTxtEnabled, "llmsTxtExtra": v.LlmsTxtExtra,
+					"llmsTxtOptionalCategories": v.LlmsTxtOptionalCategories,
+					"agentSearchEnabled":        v.AgentSearchEnabled, "agentSearchUrl": v.AgentSearchURL,
+				}, nil
+			},
+			save: func(ctx context.Context, data []byte) error {
+				// GEO 只提供五个字段，回填到现有站点设置，保留 SEO 与自定义代码。
+				v, err := svc.SeoSetting.GetSeoSetting(ctx)
+				if err != nil {
+					return err
+				}
 				if err := json.Unmarshal(data, &v); err != nil {
 					return err
 				}
@@ -228,7 +253,7 @@ func getSettingsSectionHandler(sections map[string]settingsSection) server.ToolH
 
 func updateSettingsSectionTool(sections map[string]settingsSection) mcp.Tool {
 	return mcp.NewTool("update_settings_section",
-		mcp.WithDescription("Change fields on one of the app's other settings pages. Pass only the fields to change; nested objects are merged. Leave a secret as *** (or omit it) to keep its current value. Call get_settings_section first to see the fields."),
+		mcp.WithDescription("Change fields on one of the app's other settings pages. Pass only the fields to change; nested objects are merged. Leave a secret as *** (or omit it) to keep its current value. Call get_settings_section first to see the fields. In geo, agentSearchUrl is a public HTTPS endpoint without credentials, query or fragment. Empty restores the default."),
 		mcp.WithString("section", mcp.Description("Section name"), mcp.Required(), mcp.Enum(sectionNames(sections)...)),
 		mcp.WithString("configJson", mcp.Description("JSON object of fields to change"), mcp.Required()),
 	)
@@ -247,6 +272,13 @@ func updateSettingsSectionHandler(sections map[string]settingsSection) server.To
 		var patch map[string]interface{}
 		if err := json.Unmarshal([]byte(raw), &patch); err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Invalid configJson: %v", err)), nil
+		}
+		if name == "geo" || name == "seo" {
+			if value, ok := patch["agentSearchUrl"]; ok {
+				if _, ok := value.(string); !ok {
+					return mcp.NewToolResultError("agentSearchUrl must be a string; use an empty string to reset"), nil
+				}
+			}
 		}
 		current, err := sectionAsMap(ctx, sec)
 		if err != nil {

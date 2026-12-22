@@ -414,7 +414,9 @@
       "llmsTxtOptional": "Необязательные категории",
       "llmsTxtOptionalDesc": "Отмеченные категории попадают в раздел «Optional» в конце llms.txt — ИИ может пропустить его при нехватке контекста",
       "agentSearchEnabled": "Генерировать поисковый эндпоинт для агентов",
-      "agentSearchEnabledDesc": "Создаёт search-index.json и указывает на странице адрес /.well-known/search. Включайте, только если ваш домен поддерживает функции Cloudflare Pages, Cloudflare Workers или EdgeOne. Одного GitHub Pages для поиска недостаточно.",
+      "agentSearchEnabledDesc": "Создаёт открытый индекс и функцию поиска. На статическом хостинге, например GitHub Pages, разверните поиск отдельно и укажите его адрес ниже.",
+      "agentSearchUrl": "Свой адрес поиска для агентов",
+      "agentSearchUrlDesc": "Укажите HTTPS-адрес с путём без учётных данных, параметров и фрагмента. По умолчанию используется /.well-known/search этого сайта. Параметры добавляются автоматически.",
       "llmsTxtOptionalEmpty": "Категорий пока нет",
       "saveSuccess": "Настройки GEO сохранены",
       "saveFailed": "Не удалось сохранить настройки GEO"

@@ -18,9 +18,6 @@ import (
 // AgentSearchIndexFileName 静态索引文件名（站点根目录）
 const AgentSearchIndexFileName = agentsearch.Index
 
-// AgentSearchEndpointPath 端点路径
-const AgentSearchEndpointPath = "/.well-known/search"
-
 type agentSearchDocument struct {
 	Type        string   `json:"type"` // post / memo
 	Title       string   `json:"title"`
@@ -38,12 +35,6 @@ type agentSearchIndex struct {
 	Author    string                `json:"author,omitempty"`
 	Endpoint  string                `json:"endpoint"`
 	Documents []agentSearchDocument `json:"documents"`
-}
-
-// AgentSearchEndpoint 返回端点的绝对地址（未配置域名时为相对路径），
-// 含 {query} 占位符，与 Cloudflare Search for Agents 的发现 meta 形状一致。
-func AgentSearchEndpoint(domain string) string {
-	return strings.TrimRight(domain, "/") + AgentSearchEndpointPath + "?q={query}"
 }
 
 // BuildAgentSearchIndex 从模板数据构建检索索引。只收录列表可见的已发布文章
@@ -115,7 +106,7 @@ func BuildAgentSearchIndex(data *template.TemplateData, author string) agentSear
 		Site:      domainURL,
 		SiteName:  data.ThemeConfig.SiteName,
 		Author:    author,
-		Endpoint:  AgentSearchEndpoint(data.ThemeConfig.Domain),
+		Endpoint:  data.ThemeConfig.AgentSearchEndpoint,
 		Documents: docs,
 	}
 }

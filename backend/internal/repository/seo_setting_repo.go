@@ -78,6 +78,11 @@ func (r *seoSettingRepository) GetSeoSetting(ctx context.Context) (domain.SeoSet
 }
 
 func (r *seoSettingRepository) SaveSeoSetting(ctx context.Context, setting domain.SeoSetting) error {
+	endpoint, err := domain.NormalizeAgentSearchURL(setting.AgentSearchURL)
+	if err != nil {
+		return err
+	}
+	setting.AgentSearchURL = endpoint
 	r.mu.Lock()
 	defer r.mu.Unlock()
 

@@ -414,7 +414,9 @@
       "llmsTxtOptional": "Catégories facultatives",
       "llmsTxtOptionalDesc": "Les catégories cochées vont dans la section « Optional » à la fin de llms.txt, que l'IA peut ignorer si son contexte est limité",
       "agentSearchEnabled": "Générer le point de terminaison de recherche agent",
-      "agentSearchEnabledDesc": "Génère search-index.json et signale /.well-known/search. À activer uniquement si votre domaine exécute des fonctions via Cloudflare Pages, Cloudflare Workers ou EdgeOne. GitHub Pages seul ne suffit pas.",
+      "agentSearchEnabledDesc": "Génère un index public et une fonction de recherche. Sur un hébergement statique comme GitHub Pages, déployez le service séparément et indiquez son URL.",
+      "agentSearchUrl": "URL de recherche personnalisée pour les agents",
+      "agentSearchUrlDesc": "URL HTTPS avec chemin, sans identifiants, paramètres ni fragment. Par défaut, /.well-known/search sur ce site. Les paramètres sont ajoutés automatiquement.",
       "llmsTxtOptionalEmpty": "Aucune catégorie",
       "saveSuccess": "Paramètres GEO enregistrés",
       "saveFailed": "Échec de l'enregistrement des paramètres GEO"

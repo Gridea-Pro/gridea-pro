@@ -399,7 +399,9 @@
       "llmsTxtOptional": "Skippable categories",
       "llmsTxtOptionalDesc": "Checked categories go into the \"Optional\" section at the end of llms.txt, which AI may skip when its context is limited. Good for content outside your site's main topics",
       "agentSearchEnabled": "Generate agent search endpoint",
-      "agentSearchEnabledDesc": "Generate search-index.json and advertise /.well-known/search. Enable only when your domain serves functions through Cloudflare Pages, Cloudflare Workers or EdgeOne. GitHub Pages alone cannot run this endpoint.",
+      "agentSearchEnabledDesc": "Generate a public index and search function. On static hosts such as GitHub Pages, deploy the search service separately and enter its URL below.",
+      "agentSearchUrl": "Custom Agent search URL",
+      "agentSearchUrlDesc": "Use a full HTTPS URL with a path and no credentials, query or fragment. Leave blank for /.well-known/search on this site. Query parameters are added automatically.",
       "llmsTxtOptionalEmpty": "No categories yet",
       "saveSuccess": "GEO settings saved",
       "saveFailed": "Failed to save GEO settings"

@@ -399,7 +399,9 @@
       "llmsTxtOptional": "可跳过的分类",
       "llmsTxtOptionalDesc": "勾选的分类会放进 llms.txt 末尾的「Optional」段：AI 上下文有限时可以先跳过，适合与站点主题关系不大的内容",
       "agentSearchEnabled": "生成 Agent 搜索端点",
-      "agentSearchEnabledDesc": "生成 search-index.json，并在页面声明 /.well-known/search。仅在站点域名已接入 Cloudflare Pages Functions、Cloudflare Workers 或 EdgeOne 边缘函数时开启。GitHub Pages 单独托管时无法执行搜索。",
+      "agentSearchEnabledDesc": "生成公开索引和搜索函数。使用 GitHub Pages 等静态托管时，需要另行部署搜索服务并填写下方地址。",
+      "agentSearchUrl": "自定义 Agent 搜索地址",
+      "agentSearchUrlDesc": "填写含路径的 HTTPS 地址，不含凭据、查询参数或片段。留空使用本站 /.well-known/search，系统自动添加查询参数。",
       "llmsTxtOptionalEmpty": "还没有分类",
       "saveSuccess": "GEO 配置已保存",
       "saveFailed": "GEO 配置保存失败"

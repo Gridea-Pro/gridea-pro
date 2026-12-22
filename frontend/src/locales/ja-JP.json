@@ -414,7 +414,9 @@
       "llmsTxtOptional": "省略可能なカテゴリ",
       "llmsTxtOptionalDesc": "チェックしたカテゴリは llms.txt 末尾の「Optional」に入り、AI のコンテキストが限られる場合は省略されます",
       "agentSearchEnabled": "Agent 検索エンドポイントを生成",
-      "agentSearchEnabledDesc": "search-index.json を生成し、/.well-known/search をページで案内します。独自ドメインで Cloudflare Pages、Cloudflare Workers または EdgeOne の関数が動作する場合のみ有効にしてください。GitHub Pages 単体では検索を実行できません。",
+      "agentSearchEnabledDesc": "公開インデックスと検索関数を生成します。GitHub Pages などの静的ホストでは、検索サービスを別途デプロイし、下に URL を入力してください。",
+      "agentSearchUrl": "エージェント検索のカスタム URL",
+      "agentSearchUrlDesc": "パスを含む HTTPS URL を入力します。認証情報、クエリ、フラグメントは含めません。空欄ではこのサイトの /.well-known/search を使用し、クエリは自動で追加されます。",
       "llmsTxtOptionalEmpty": "カテゴリがありません",
       "saveSuccess": "GEO 設定を保存しました",
       "saveFailed": "GEO 設定の保存に失敗しました"

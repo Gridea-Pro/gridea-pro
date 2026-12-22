@@ -55,6 +55,8 @@ type TemplateData struct {
 
 // ThemeConfigView 主题配置视图
 type ThemeConfigView struct {
+	AgentSearchEndpoint string `json:"agentSearchEndpoint"` // 开启时包含 ?q={query}，关闭时为空
+
 	ThemeName        string `json:"themeName"`
 	SiteName         string `json:"siteName"`
 	SiteDescription  string `json:"siteDescription"`

@@ -414,7 +414,9 @@
       "llmsTxtOptional": "Überspringbare Kategorien",
       "llmsTxtOptionalDesc": "Ausgewählte Kategorien landen im Abschnitt „Optional“ am Ende der llms.txt, den KI bei knappem Kontext überspringen kann",
       "agentSearchEnabled": "Agent-Suchendpunkt generieren",
-      "agentSearchEnabledDesc": "Erstellt search-index.json und verweist auf /.well-known/search. Nur aktivieren, wenn die Domain Funktionen über Cloudflare Pages, Cloudflare Workers oder EdgeOne ausführt. GitHub Pages allein unterstützt diesen Endpunkt nicht.",
+      "agentSearchEnabledDesc": "Erstellt einen öffentlichen Index und eine Suchfunktion. Bei statischem Hosting wie GitHub Pages den Suchdienst separat bereitstellen und die URL unten eintragen.",
+      "agentSearchUrl": "Eigene URL für die Agentensuche",
+      "agentSearchUrlDesc": "HTTPS-URL mit Pfad ohne Zugangsdaten, Abfrage oder Fragment. Leer lassen für /.well-known/search auf dieser Website. Parameter werden automatisch ergänzt.",
       "llmsTxtOptionalEmpty": "Noch keine Kategorien",
       "saveSuccess": "GEO-Einstellungen gespeichert",
       "saveFailed": "GEO-Einstellungen konnten nicht gespeichert werden"

@@ -33,10 +33,16 @@
             <!-- Input -->
             <template v-else-if="field.type === 'input'">
               <label class="block text-sm font-medium text-foreground">{{ field.label }}</label>
-              <div class="max-w-sm">
-                <Input v-model="form[field.name]" :placeholder="field.placeholder" />
+              <div :class="{ 'max-w-sm': section === 'seo' }">
+                <Input
+                  v-model="form[field.name]" :placeholder="field.placeholder" :aria-label="field.label"
+                  :type="field.name === 'agentSearchUrl' ? 'url' : 'text'"
+                  :aria-invalid="field.name === 'agentSearchUrl' && invalidUrl"
+                  @update:model-value="invalidUrl = false" />
               </div>
-              <div v-if="field.desc" class="text-xs text-muted-foreground">{{ field.desc }}</div>
+              <div v-if="field.desc" class="text-xs" :class="field.name === 'agentSearchUrl' && invalidUrl ? 'text-destructive' : 'text-muted-foreground'">
+                {{ field.desc }}
+              </div>
             </template>
 
             <!-- Textarea -->
@@ -163,6 +169,9 @@ const fields = computed<FieldDef[]>(() => props.section === 'geo' ? [
     label: t('settings.geo.llmsTxtOptional'), desc: t('settings.geo.llmsTxtOptionalDesc') },
   { group: 'geo', name: 'agentSearchEnabled', type: 'switch',
     label: t('settings.geo.agentSearchEnabled'), desc: t('settings.geo.agentSearchEnabledDesc') },
+  { group: 'geo', name: 'agentSearchUrl', type: 'input',
+    label: t('settings.geo.agentSearchUrl'), placeholder: 'https://agent.example.com/.well-known/search',
+    desc: t('settings.geo.agentSearchUrlDesc') },
 ] : [
   // —— 基础 SEO ——
   { group: 'basic', name: 'homeTitle', type: 'input',
@@ -249,6 +258,7 @@ const activeFields = computed(() => props.section === 'geo'
   ? fields.value
   : fields.value.filter(f => f.group === activeGroup.value))
 
+const invalidUrl = ref(false)
 const loadFailed = ref(false)
 
 onMounted(async () => {
@@ -263,10 +273,16 @@ onMounted(async () => {
 
 const submit = async () => {
   try {
+    if (props.section === 'geo') form.agentSearchUrl = (form.agentSearchUrl ?? '').trim()
     if (await props.editor.save(fields.value.map(field => field.name))) {
       toast.success(t(`settings.${props.section}.saveSuccess`))
     }
   } catch (e) {
+    if (String(e).includes('agentSearchUrl')) {
+      invalidUrl.value = true
+      toast.error(t('settings.geo.agentSearchUrlDesc'))
+      return
+    }
     console.error(e)
     toast.error(t(`settings.${props.section}.saveFailed`))
   }

@@ -248,6 +248,18 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 		return fmt.Errorf("初始化渲染器失败: %w", err)
 	}
 
+	// 在清理旧产物前检查公开地址，避免错误配置导致一次不完整的发布。
+	var seoSetting domain.SeoSetting
+	if s.seoSettingRepo != nil {
+		seoSetting, err = s.seoSettingRepo.GetSeoSetting(ctx)
+		if err != nil {
+			return fmt.Errorf("读取 SEO/GEO 设置失败: %w", err)
+		}
+		seoSetting.AgentSearchURL, err = domain.NormalizeAgentSearchURL(seoSetting.AgentSearchURL)
+		if err != nil {
+			return err
+		}
+	}
 	buildDir := filepath.Join(s.appDir, DirOutput)
 
 	// 基于上次 manifest 的增量清理：
@@ -308,12 +320,9 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 	// 4. 初始化 HTML 后处理器（SEO + CDN + PWA）
 	var postProcessor *HtmlPostProcessor
 	var pwaSetting domain.PwaSetting
-	var seoSetting domain.SeoSetting
+	templateData.ThemeConfig.AgentSearchEndpoint = seoSetting.AgentSearchEndpoint(templateData.ThemeConfig.Domain)
 	{
 		var cdnSetting domain.CdnSetting
-		if s.seoSettingRepo != nil {
-			seoSetting, _ = s.seoSettingRepo.GetSeoSetting(ctx)
-		}
 		if s.cdnSettingRepo != nil {
 			cdnSetting, _ = s.cdnSettingRepo.GetCdnSetting(ctx)
 		}
@@ -418,7 +427,7 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 			if !seoSetting.RobotsEnabled {
 				return nil
 			}
-			return s.seoGenerator.RenderRobotsTxt(buildDir, templateData, seoSetting.RobotsCustom, seoSetting.AgentSearchEnabled)
+			return s.seoGenerator.RenderRobotsTxt(buildDir, templateData, seoSetting.RobotsCustom)
 		}},
 		{"Agent 搜索端点(/.well-known/search)", func() error {
 			if !seoSetting.AgentSearchEnabled {
@@ -446,7 +455,6 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 				Summary:            summary,
 				Extra:              seoSetting.LlmsTxtExtra,
 				OptionalCategories: seoSetting.LlmsTxtOptionalCategories,
-				AgentSearch:        seoSetting.AgentSearchEnabled,
 			})
 		}},
 		{"PWA Manifest(manifest.json)", func() error {
