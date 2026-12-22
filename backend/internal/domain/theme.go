@@ -75,6 +75,12 @@ func (c *ThemeConfig) UnmarshalJSON(data []byte) error {
 		if _, ok := raw["katexEnabled"]; !ok {
 			c.KatexEnabled = true
 		}
+		// RSS 同理：出厂/老配置缺 feedEnabled 字段时默认生成 feed.xml，
+		// 否则 bool 零值 false 会让主题里的 RSS 链接指向不存在的文件（themes#28）。
+		// 显式写了 false 的用户不受影响。
+		if _, ok := raw["feedEnabled"]; !ok {
+			c.FeedEnabled = true
+		}
 		// 文章 / 标签网址前缀：空串表示「精简」（放在站点根目录），是用户的明确选择；
 		// 只有配置里根本没有这一项时才补默认值。后续全链路只认这里得出的值，不得再「空就回退」。
 		// 两项从首个版本起就写在默认配置里、界面也会把空值回显成默认，所以空串只可能来自用户选择。

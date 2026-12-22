@@ -10,6 +10,7 @@
     "postUrlFormat": "SLUG",
     "tagUrlFormat": "SLUG",
     "dateFormat": "YYYY-MM-DD",
+    "feedEnabled": true,
     "feedFullText": true,
     "feedCount": 10,
     "postPath": "post",
