@@ -2,91 +2,103 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"gridea-pro/backend/internal/domain"
 	"io/fs"
-	"log"
+	"os"
 	"path/filepath"
-	"sync"
+	"reflect"
+	"time"
+
+	"github.com/gofrs/flock"
+	"gridea-pro/backend/internal/domain"
 )
 
-type seoSettingRepository struct {
-	mu     sync.RWMutex
-	appDir string
-	cache  *domain.SeoSetting
-	loaded bool
-}
+type seoSettingRepository struct{ appDir string }
 
 func NewSeoSettingRepository(appDir string) domain.SeoSettingRepository {
-	return &seoSettingRepository{
-		appDir: appDir,
-		cache:  nil,
-		loaded: false,
-	}
+	return &seoSettingRepository{appDir: appDir}
 }
 
-func (r *seoSettingRepository) loadIfNeeded() error {
-	r.mu.RLock()
-	if r.loaded {
-		r.mu.RUnlock()
-		return nil
-	}
-	r.mu.RUnlock()
+func (r *seoSettingRepository) SiteDir() string { return r.appDir }
 
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	if r.loaded {
-		return nil
-	}
-
-	settingPath := filepath.Join(r.appDir, "config", "seo_setting.json")
-	// 先填默认值再覆盖：旧版本保存的配置里没有的新字段，按默认值生效（如 llms.txt 默认开启）
-	setting := domain.DefaultSeoSetting()
-	if err := LoadJSONFile(settingPath, &setting); err != nil {
-		// 文件不存在：合法初始状态，锁进 cache。
-		if errors.Is(err, fs.ErrNotExist) {
-			def := domain.DefaultSeoSetting()
-			r.cache = &def
-			r.loaded = true
-			return nil
-		}
-		// 其他错误（JSON 损坏/权限/IO）：绝不能把默认值锁进 cache，
-		// 否则用户在设置页保存时会用空配置整体覆盖磁盘真实配置——必须向上抛，让下次访问重试。
-		log.Printf("[repo] seoSettingRepo load %s failed: %v", settingPath, err)
-		return fmt.Errorf("load seo setting: %w", err)
-	}
-
-	r.cache = &setting
-	r.loaded = true
-	return nil
+func (r *seoSettingRepository) path() string {
+	return filepath.Join(r.appDir, "config", "seo_setting.json")
 }
 
+// 桌面端和 MCP 各自持有仓库实例，不能在进程内长期缓存这份配置。
 func (r *seoSettingRepository) GetSeoSetting(ctx context.Context) (domain.SeoSetting, error) {
-	if err := r.loadIfNeeded(); err != nil {
+	if err := ctx.Err(); err != nil {
 		return domain.SeoSetting{}, err
 	}
-
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-
-	if r.cache == nil {
-		return domain.SeoSetting{}, nil
+	setting := domain.DefaultSeoSetting()
+	if err := LoadJSONFile(r.path(), &setting); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return domain.SeoSetting{}, fmt.Errorf("load seo setting: %w", err)
 	}
-	return *r.cache, nil
+	return setting, nil
 }
 
-func (r *seoSettingRepository) SaveSeoSetting(ctx context.Context, setting domain.SeoSetting) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	settingPath := filepath.Join(r.appDir, "config", "seo_setting.json")
-	if err := SaveJSONFile(settingPath, setting); err != nil {
-		return err
+// 配置文件本身会被原子替换，必须锁定独立且稳定的文件，覆盖整个读、比较、合并和写入过程。
+func (r *seoSettingRepository) PatchSeoSetting(ctx context.Context, original, patch map[string]any) (domain.SeoSetting, error) {
+	var zero domain.SeoSetting
+	if len(patch) == 0 {
+		return r.GetSeoSetting(ctx)
 	}
-
-	r.cache = &setting
-	r.loaded = true
-	return nil
+	if err := os.MkdirAll(filepath.Dir(r.path()), 0755); err != nil {
+		return zero, err
+	}
+	lock := flock.New(filepath.Join(filepath.Dir(r.path()), ".seo_setting.lock"))
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	ok, err := lock.TryLockContext(ctx, 20*time.Millisecond)
+	if err != nil {
+		return zero, err
+	}
+	if !ok {
+		return zero, errors.New("search settings busy")
+	}
+	defer func() { _ = lock.Unlock() }()
+	current, err := r.GetSeoSetting(ctx)
+	if err != nil {
+		return zero, err
+	}
+	raw, err := json.Marshal(current)
+	if err != nil {
+		return zero, err
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return zero, err
+	}
+	for name, value := range patch {
+		previous, hasOriginal := original[name]
+		disk, known := fields[name]
+		if !known || !hasOriginal {
+			return zero, fmt.Errorf("invalid search setting %q", name)
+		}
+		if !reflect.DeepEqual(previous, disk) && !reflect.DeepEqual(value, disk) {
+			return zero, errors.New("search settings conflict")
+		}
+		if value == nil && name != "llmsTxtOptionalCategories" {
+			return zero, fmt.Errorf("invalid null setting %q", name)
+		}
+		fields[name] = value
+	}
+	raw, err = json.Marshal(fields)
+	if err != nil {
+		return zero, err
+	}
+	var updated domain.SeoSetting
+	if err := json.Unmarshal(raw, &updated); err != nil {
+		return zero, err
+	}
+	updated.AgentSearchURL, err = domain.NormalizeAgentSearchURL(updated.AgentSearchURL)
+	if err != nil {
+		return zero, err
+	}
+	if err := SaveJSONFileIdempotent(r.path(), updated); err != nil {
+		return zero, err
+	}
+	return updated, nil
 }

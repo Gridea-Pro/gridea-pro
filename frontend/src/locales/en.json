@@ -377,16 +377,6 @@
       "robotsCustom": "Custom robots.txt content",
       "robotsCustomPlaceholder": "User-agent: *\nDisallow: /private/",
       "robotsCustomDesc": "When non-empty, fully replaces the default robots.txt content",
-      "llmsTxtEnabled": "Generate llms.txt",
-      "llmsTxtEnabledDesc": "Generate an AI-readable site map (llms.txt) on every render, with posts grouped by category and summarized. If you put your own llms.txt in the site's static folder, yours is used instead",
-      "llmsTxtExtra": "llms.txt extra notes",
-      "llmsTxtExtraPlaceholder": "- About the author: [About](https://example.com/about/)\n- Please link to the original post when quoting",
-      "llmsTxtExtraDesc": "Placed after the site summary. Use Markdown lists or paragraphs for author info, key links or citation notes (no # headings)",
-      "llmsTxtOptional": "Skippable categories",
-      "llmsTxtOptionalDesc": "Checked categories go into the \"Optional\" section at the end of llms.txt, which AI may skip when its context is limited. Good for content outside your site's main topics",
-      "agentSearchEnabled": "Generate agent search endpoint",
-      "agentSearchEnabledDesc": "Generate search-index.json and advertise /.well-known/search. Enable only when your domain serves functions through Cloudflare Pages, Cloudflare Workers or EdgeOne. GitHub Pages alone cannot run this endpoint.",
-      "llmsTxtOptionalEmpty": "No categories yet",
       "customHeadCode": "Custom <head> Code",
       "customHeadCodePlaceholder": "Custom HTML injected before </head>",
       "customHeadCodeDesc": "Inserted as-is before the </head> tag",
@@ -398,6 +388,25 @@
       "customBodyEndCodeDesc": "Inserted as-is right before the </body> tag",
       "saveSuccess": "SEO settings saved",
       "saveFailed": "Failed to save SEO settings"
+    },
+    "geo": {
+      "title": "GEO",
+      "groupLlms": "AI content guide",
+      "groupAgent": "Agent search",
+      "llmsTxtEnabled": "Generate llms.txt",
+      "llmsTxtEnabledDesc": "Generate an AI-readable site map (llms.txt) on every render, with posts grouped by category and summarized. If you put your own llms.txt in the site's static folder, yours is used instead",
+      "llmsTxtExtra": "llms.txt extra notes",
+      "llmsTxtExtraPlaceholder": "- About the author: [About](https://example.com/about/)\n- Please link to the original post when quoting",
+      "llmsTxtExtraDesc": "Placed after the site summary. Use Markdown lists or paragraphs for author info, key links or citation notes (no # headings)",
+      "llmsTxtOptional": "Skippable categories",
+      "llmsTxtOptionalDesc": "Checked categories go into the \"Optional\" section at the end of llms.txt, which AI may skip when its context is limited. Good for content outside your site's main topics",
+      "agentSearchEnabled": "Generate agent search endpoint",
+      "agentSearchEnabledDesc": "Generate a public index and search function. On static hosts such as GitHub Pages, deploy the search service separately and enter its URL below.",
+      "agentSearchUrl": "Custom Agent search URL",
+      "agentSearchUrlDesc": "Use a full HTTPS URL with a path and no credentials, query or fragment. Leave blank for /.well-known/search on this site. Query parameters are added automatically.",
+      "llmsTxtOptionalEmpty": "No categories yet",
+      "saveSuccess": "GEO settings saved",
+      "saveFailed": "Failed to save GEO settings"
     },
     "cdn": {
       "title": "CDN",
@@ -609,6 +618,9 @@
       "deleteSuccess": "Deleted successfully",
       "deleteFailed": "Failed to delete"
     },
+    "searchConflict": "This setting changed elsewhere. Review the latest value before saving.",
+    "useLatest": "Use latest value",
+    "keepDraft": "Keep draft",
     "loadFailedNoSave": "Failed to load settings. Do not save, or you may overwrite your config with empty values."
   },
   "comment": {

@@ -392,16 +392,6 @@
       "robotsCustom": "Benutzerdefinierter robots.txt-Inhalt",
       "robotsCustomPlaceholder": "User-agent: *\nDisallow: /private/",
       "robotsCustomDesc": "Wenn nicht leer, ersetzt dies den Standard-Inhalt von robots.txt vollständig",
-      "llmsTxtEnabled": "llms.txt erzeugen",
-      "llmsTxtEnabledDesc": "Erzeugt bei jedem Rendern eine KI-lesbare Seitenübersicht (llms.txt), Beiträge nach Kategorien gruppiert und mit Zusammenfassung. Liegt eine eigene llms.txt im static-Ordner, wird diese verwendet",
-      "llmsTxtExtra": "Zusätzliche Hinweise für llms.txt",
-      "llmsTxtExtraPlaceholder": "- Über den Autor: [Über](https://example.com/about/)\n- Beim Zitieren bitte auf den Originalbeitrag verlinken",
-      "llmsTxtExtraDesc": "Steht nach der Website-Beschreibung. Markdown-Listen oder Absätze für Autoreninfo, wichtige Links oder Zitierhinweise (keine #-Überschriften)",
-      "llmsTxtOptional": "Überspringbare Kategorien",
-      "llmsTxtOptionalDesc": "Ausgewählte Kategorien landen im Abschnitt „Optional“ am Ende der llms.txt, den KI bei knappem Kontext überspringen kann",
-      "agentSearchEnabled": "Agent-Suchendpunkt generieren",
-      "agentSearchEnabledDesc": "Erstellt search-index.json und verweist auf /.well-known/search. Nur aktivieren, wenn die Domain Funktionen über Cloudflare Pages, Cloudflare Workers oder EdgeOne ausführt. GitHub Pages allein unterstützt diesen Endpunkt nicht.",
-      "llmsTxtOptionalEmpty": "Noch keine Kategorien",
       "customHeadCode": "Benutzerdefinierter <head>-Code",
       "customHeadCodePlaceholder": "Benutzerdefiniertes HTML, das vor </head> eingefügt wird",
       "customHeadCodeDesc": "Wird unverändert vor dem </head>-Tag eingefügt",
@@ -413,6 +403,25 @@
       "customBodyEndCodeDesc": "Wird unverändert direkt vor dem </body>-Tag eingefügt",
       "saveSuccess": "SEO-Einstellungen gespeichert",
       "saveFailed": "SEO-Einstellungen konnten nicht gespeichert werden"
+    },
+    "geo": {
+      "title": "GEO",
+      "groupLlms": "KI-Inhaltsübersicht",
+      "groupAgent": "Agentensuche",
+      "llmsTxtEnabled": "llms.txt erzeugen",
+      "llmsTxtEnabledDesc": "Erzeugt bei jedem Rendern eine KI-lesbare Seitenübersicht (llms.txt), Beiträge nach Kategorien gruppiert und mit Zusammenfassung. Liegt eine eigene llms.txt im static-Ordner, wird diese verwendet",
+      "llmsTxtExtra": "Zusätzliche Hinweise für llms.txt",
+      "llmsTxtExtraPlaceholder": "- Über den Autor: [Über](https://example.com/about/)\n- Beim Zitieren bitte auf den Originalbeitrag verlinken",
+      "llmsTxtExtraDesc": "Steht nach der Website-Beschreibung. Markdown-Listen oder Absätze für Autoreninfo, wichtige Links oder Zitierhinweise (keine #-Überschriften)",
+      "llmsTxtOptional": "Überspringbare Kategorien",
+      "llmsTxtOptionalDesc": "Ausgewählte Kategorien landen im Abschnitt „Optional“ am Ende der llms.txt, den KI bei knappem Kontext überspringen kann",
+      "agentSearchEnabled": "Agent-Suchendpunkt generieren",
+      "agentSearchEnabledDesc": "Erstellt einen öffentlichen Index und eine Suchfunktion. Bei statischem Hosting wie GitHub Pages den Suchdienst separat bereitstellen und die URL unten eintragen.",
+      "agentSearchUrl": "Eigene URL für die Agentensuche",
+      "agentSearchUrlDesc": "HTTPS-URL mit Pfad ohne Zugangsdaten, Abfrage oder Fragment. Leer lassen für /.well-known/search auf dieser Website. Parameter werden automatisch ergänzt.",
+      "llmsTxtOptionalEmpty": "Noch keine Kategorien",
+      "saveSuccess": "GEO-Einstellungen gespeichert",
+      "saveFailed": "GEO-Einstellungen konnten nicht gespeichert werden"
     },
     "cdn": {
       "title": "CDN",
@@ -605,6 +614,9 @@
       "displayLanguage": "Anzeigesprache",
       "version": "Version"
     },
+    "searchConflict": "Diese Einstellung wurde an anderer Stelle geändert. Prüfe den aktuellen Wert vor dem Speichern.",
+    "useLatest": "Aktuellen Wert übernehmen",
+    "keepDraft": "Entwurf behalten",
     "loadFailedNoSave": "Einstellungen konnten nicht geladen werden. Nicht speichern, sonst wird die Konfiguration überschrieben."
   },
   "comment": {

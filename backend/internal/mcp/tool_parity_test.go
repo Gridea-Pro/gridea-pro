@@ -188,3 +188,35 @@ func TestGetAppDirFollowsActiveSite(t *testing.T) {
 		t.Fatalf("SOURCE_DIR must win, got %q", got)
 	}
 }
+
+func TestGeoSettingsSection(t *testing.T) {
+	svc, _ := newTestServices(t)
+	sections := settingsSections(svc)
+	update, get := updateSettingsSectionHandler(sections), getSettingsSectionHandler(sections)
+	change := func(section, patch string, fail bool) {
+		t.Helper()
+		msg, failed := call(t, update, map[string]any{"section": section, "configJson": patch})
+		if failed != fail {
+			t.Fatalf("unexpected result for %s: %s", patch, msg)
+		}
+	}
+	change("seo", `{"homeTitle":"Keep","llmsTxtExtra":"Hello"}`, false)
+	change("geo", `{"agentSearchEnabled":true,"agentSearchUrl":"https://agent.example.org/search"}`, false)
+	change("geo", `{"homeTitle":"erase"}`, true)
+	change("geo", `{"agentSearchUrl":null}`, true)
+	change("geo", `{"agentSearchUrl":"https://bad","llmsTxtExtra":"lost"}`, true)
+	change("seo", `{"agentSearchUrl":"http://example.org/search"}`, true)
+	msg, failed := call(t, get, map[string]any{"section": "geo"})
+	if failed || strings.Contains(msg, "homeTitle") || !strings.Contains(msg, "https://agent.example.org/search") {
+		t.Fatal(msg)
+	}
+	cfg, err := svc.SeoSetting.GetSeoSetting(context.Background())
+	if err != nil || cfg.HomeTitle != "Keep" || cfg.LlmsTxtExtra != "Hello" || !cfg.AgentSearchEnabled {
+		t.Fatal(cfg, err)
+	}
+	change("geo", `{"agentSearchUrl":""}`, false)
+	cfg, err = svc.SeoSetting.GetSeoSetting(context.Background())
+	if err != nil || cfg.AgentSearchURL != "" || !cfg.AgentSearchEnabled {
+		t.Fatal(cfg, err)
+	}
+}

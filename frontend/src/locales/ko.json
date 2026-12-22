@@ -392,16 +392,6 @@
       "robotsCustom": "사용자 정의 robots.txt 내용",
       "robotsCustomPlaceholder": "User-agent: *\nDisallow: /private/",
       "robotsCustomDesc": "비어 있지 않으면 기본 robots.txt 내용을 완전히 대체합니다",
-      "llmsTxtEnabled": "llms.txt 생성",
-      "llmsTxtEnabledDesc": "렌더링할 때마다 AI용 사이트 안내(llms.txt)를 자동 생성합니다. 글은 카테고리별로 요약과 함께 정리됩니다. static 폴더에 직접 작성한 llms.txt가 있으면 그 파일을 사용합니다",
-      "llmsTxtExtra": "llms.txt 추가 설명",
-      "llmsTxtExtraPlaceholder": "- 작성자 소개: [소개](https://example.com/about/)\n- 인용 시 원문 링크를 함께 남겨 주세요",
-      "llmsTxtExtraDesc": "사이트 소개 다음에 들어갑니다. 작성자 소개, 주요 링크, 인용 안내 등을 Markdown 목록이나 문단으로 작성하세요(# 제목 사용 금지)",
-      "llmsTxtOptional": "건너뛸 수 있는 카테고리",
-      "llmsTxtOptionalDesc": "선택한 카테고리는 llms.txt 끝의 「Optional」 섹션에 들어가며, AI의 컨텍스트가 부족하면 건너뛸 수 있습니다",
-      "agentSearchEnabled": "Agent 검색 엔드포인트 생성",
-      "agentSearchEnabledDesc": "search-index.json을 생성하고 /.well-known/search를 페이지에 표시합니다. 사이트 도메인에서 Cloudflare Pages, Cloudflare Workers 또는 EdgeOne 함수를 실행할 때만 켜세요. GitHub Pages만으로는 검색할 수 없습니다.",
-      "llmsTxtOptionalEmpty": "카테고리가 없습니다",
       "customHeadCode": "사용자 정의 <head> 코드",
       "customHeadCodePlaceholder": "</head> 앞에 삽입되는 사용자 정의 HTML",
       "customHeadCodeDesc": "</head> 태그 앞에 그대로 삽입됩니다",
@@ -413,6 +403,25 @@
       "customBodyEndCodeDesc": "</body> 태그 바로 앞에 그대로 삽입됩니다",
       "saveSuccess": "SEO 설정이 저장되었습니다",
       "saveFailed": "SEO 설정 저장에 실패했습니다"
+    },
+    "geo": {
+      "title": "GEO",
+      "groupLlms": "AI 콘텐츠 안내",
+      "groupAgent": "에이전트 검색",
+      "llmsTxtEnabled": "llms.txt 생성",
+      "llmsTxtEnabledDesc": "렌더링할 때마다 AI용 사이트 안내(llms.txt)를 자동 생성합니다. 글은 카테고리별로 요약과 함께 정리됩니다. static 폴더에 직접 작성한 llms.txt가 있으면 그 파일을 사용합니다",
+      "llmsTxtExtra": "llms.txt 추가 설명",
+      "llmsTxtExtraPlaceholder": "- 작성자 소개: [소개](https://example.com/about/)\n- 인용 시 원문 링크를 함께 남겨 주세요",
+      "llmsTxtExtraDesc": "사이트 소개 다음에 들어갑니다. 작성자 소개, 주요 링크, 인용 안내 등을 Markdown 목록이나 문단으로 작성하세요(# 제목 사용 금지)",
+      "llmsTxtOptional": "건너뛸 수 있는 카테고리",
+      "llmsTxtOptionalDesc": "선택한 카테고리는 llms.txt 끝의 「Optional」 섹션에 들어가며, AI의 컨텍스트가 부족하면 건너뛸 수 있습니다",
+      "agentSearchEnabled": "Agent 검색 엔드포인트 생성",
+      "agentSearchEnabledDesc": "공개 색인과 검색 함수를 생성합니다. GitHub Pages 같은 정적 호스팅에서는 검색 서비스를 별도로 배포하고 아래에 URL을 입력하세요.",
+      "agentSearchUrl": "사용자 지정 에이전트 검색 URL",
+      "agentSearchUrlDesc": "경로가 있는 HTTPS URL을 입력하세요. 인증 정보, 쿼리, 프래그먼트는 제외합니다. 비워 두면 이 사이트의 /.well-known/search를 사용합니다. 쿼리는 자동으로 추가됩니다.",
+      "llmsTxtOptionalEmpty": "카테고리가 없습니다",
+      "saveSuccess": "GEO 설정이 저장되었습니다",
+      "saveFailed": "GEO 설정 저장에 실패했습니다"
     },
     "cdn": {
       "title": "CDN",
@@ -605,6 +614,9 @@
       "displayLanguage": "표시 언어",
       "version": "버전"
     },
+    "searchConflict": "다른 곳에서 이 설정을 변경했습니다. 저장하기 전에 최신 값을 확인하세요.",
+    "useLatest": "최신 값 사용",
+    "keepDraft": "초안 유지",
     "loadFailedNoSave": "설정을 불러오지 못했습니다. 저장하면 구성이 빈 값으로 덮어써질 수 있습니다."
   },
   "comment": {

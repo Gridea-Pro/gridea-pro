@@ -17,6 +17,7 @@ func agentSearchData() *template.TemplateData {
 	d.ThemeConfig.SiteName = "述尔"
 	d.ThemeConfig.Domain = "https://are.ink/"
 	d.ThemeConfig.Language = "zh-CN"
+	d.ThemeConfig.AgentSearchEndpoint = domain.SeoSetting{AgentSearchEnabled: true}.AgentSearchEndpoint(d.ThemeConfig.Domain)
 	d.Posts = []template.PostView{
 		{
 			Title: "免费永久服务器", Link: "/post/free-server/", Description: "Oracle 免费层",
@@ -102,10 +103,11 @@ func TestRenderAgentSearchWritesFiles(t *testing.T) {
 // 开关开启时 llms.txt 与 robots.txt 附端点指引，关闭时不附；自定义 robots 不改动。
 func TestAgentSearchGuidanceInLlmsAndRobots(t *testing.T) {
 	data := agentSearchData()
-	if out := BuildLlmsTxt(data, LlmsTxtOptions{AgentSearch: true}); !strings.Contains(out, "## Agent search") ||
+	if out := BuildLlmsTxt(data, LlmsTxtOptions{}); !strings.Contains(out, "## Agent search") ||
 		!strings.Contains(out, "https://are.ink/.well-known/search?q={query}") {
 		t.Errorf("llms.txt 缺 Agent search 段:\n%s", out)
 	}
+	data.ThemeConfig.AgentSearchEndpoint = ""
 	if out := BuildLlmsTxt(data, LlmsTxtOptions{}); strings.Contains(out, "Agent search") {
 		t.Errorf("关闭时 llms.txt 不应有 Agent search 段:\n%s", out)
 	}
@@ -113,14 +115,15 @@ func TestAgentSearchGuidanceInLlmsAndRobots(t *testing.T) {
 	buildDir := t.TempDir()
 	g := NewSeoGenerator()
 	g.SetManifest(NewRenderManifest(buildDir))
-	if err := g.RenderRobotsTxt(buildDir, data, "", true); err != nil {
+	data = agentSearchData()
+	if err := g.RenderRobotsTxt(buildDir, data, ""); err != nil {
 		t.Fatal(err)
 	}
 	robots, _ := os.ReadFile(filepath.Join(buildDir, "robots.txt"))
 	if !strings.Contains(string(robots), "# Agent search: https://are.ink/.well-known/search?q={query}") {
 		t.Errorf("robots.txt 缺端点指引:\n%s", robots)
 	}
-	if err := g.RenderRobotsTxt(buildDir, data, "User-agent: *\nDisallow: /private/", true); err != nil {
+	if err := g.RenderRobotsTxt(buildDir, data, "User-agent: *\nDisallow: /private/"); err != nil {
 		t.Fatal(err)
 	}
 	robots, _ = os.ReadFile(filepath.Join(buildDir, "robots.txt"))
@@ -154,5 +157,37 @@ func TestAgentSearchMetaInjection(t *testing.T) {
 	themed := `<html><head><title>x</title><meta name="agent:endpoint" content="https://are.ink/.well-known/search?q={query}"></head><body>hi</body></html>`
 	if out := on.Process(themed, "index", "/", nil); strings.Count(out, `name="agent:endpoint"`) != 1 {
 		t.Errorf("主题自带 agent meta 时不应重复注入:\n%s", out)
+	}
+}
+
+func TestCustomAgentSearchDiscovery(t *testing.T) {
+	data := agentSearchData()
+	cfg := domain.SeoSetting{AgentSearchEnabled: true, AgentSearchURL: "https://api.example.org/find"}
+	const want = "https://api.example.org/find?q={query}"
+	data.ThemeConfig.AgentSearchEndpoint = cfg.AgentSearchEndpoint(data.ThemeConfig.Domain)
+	index := BuildAgentSearchIndex(data, "author")
+	if index.Endpoint != want || index.Site != "https://are.ink" || index.Documents[0].URL != "https://are.ink/post/free-server/" {
+		t.Fatalf("unexpected index: %+v", index)
+	}
+	if !strings.Contains(BuildLlmsTxt(data, LlmsTxtOptions{}), want) {
+		t.Fatal("missing public endpoint in llms.txt")
+	}
+	dir := t.TempDir()
+	g := NewSeoGenerator()
+	g.SetManifest(NewRenderManifest(dir))
+	if err := g.RenderRobotsTxt(dir, data, ""); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "robots.txt"))
+	if err != nil || !strings.Contains(string(raw), want) {
+		t.Fatal("robots.txt", err, string(raw))
+	}
+	pp := NewHtmlPostProcessor(&cfg, nil, nil, data.ThemeConfig.Domain, "demo", "", "en", "", "theme", "1", false)
+	for _, tags := range []string{"", `<meta content="old" NAME='agent:endpoint'/><meta name="agent:endpoint" content="old">`} {
+		const script = `<script>const demo='<meta name="agent:endpoint" content="sample">'</script>`
+		out := pp.Process("<html><head>"+script+tags+"</head><body>example</body></html>", "post", "/x/", nil)
+		if strings.Count(out, want) != 1 || strings.Contains(out, "old") || !strings.Contains(out, script) {
+			t.Error(out)
+		}
 	}
 }

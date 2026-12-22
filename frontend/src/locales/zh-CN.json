@@ -377,16 +377,6 @@
       "robotsCustom": "自定义 robots.txt 内容",
       "robotsCustomPlaceholder": "User-agent: *\nDisallow: /private/",
       "robotsCustomDesc": "非空时整段内容会替代默认的 robots.txt",
-      "llmsTxtEnabled": "生成 llms.txt",
-      "llmsTxtEnabledDesc": "每次渲染自动生成给 AI 读的站点导航（llms.txt），文章按分类分组、附带摘要。站点 static 目录里放了自己写的 llms.txt 时，以你的文件为准",
-      "llmsTxtExtra": "llms.txt 补充说明",
-      "llmsTxtExtraPlaceholder": "- 作者介绍：[关于](https://example.com/about/)\n- 引用本站内容时请附上原文链接",
-      "llmsTxtExtraDesc": "放在站点简介之后，用 Markdown 列表或段落写作者介绍、重要链接、引用须知等（不要用 # 标题）",
-      "llmsTxtOptional": "可跳过的分类",
-      "llmsTxtOptionalDesc": "勾选的分类会放进 llms.txt 末尾的「Optional」段：AI 上下文有限时可以先跳过，适合与站点主题关系不大的内容",
-      "agentSearchEnabled": "生成 Agent 搜索端点",
-      "agentSearchEnabledDesc": "生成 search-index.json，并在页面声明 /.well-known/search。仅在站点域名已接入 Cloudflare Pages Functions、Cloudflare Workers 或 EdgeOne 边缘函数时开启。GitHub Pages 单独托管时无法执行搜索。",
-      "llmsTxtOptionalEmpty": "还没有分类",
       "customHeadCode": "自定义 head 代码",
       "customHeadCodePlaceholder": "在 </head> 前注入的自定义 HTML",
       "customHeadCodeDesc": "代码将原样插入到 </head> 标签前",
@@ -398,6 +388,25 @@
       "customBodyEndCodeDesc": "代码将原样插入到 </body> 标签之前",
       "saveSuccess": "SEO 配置已保存",
       "saveFailed": "SEO 配置保存失败"
+    },
+    "geo": {
+      "title": "GEO",
+      "groupLlms": "AI 内容导航",
+      "groupAgent": "Agent 搜索",
+      "llmsTxtEnabled": "生成 llms.txt",
+      "llmsTxtEnabledDesc": "按分类列出文章和摘要，供 AI 查阅。若已有 static/llms.txt，优先使用该文件。",
+      "llmsTxtExtra": "llms.txt 补充说明",
+      "llmsTxtExtraPlaceholder": "- 作者介绍：[关于](https://example.com/about/)\n- 引用本站内容时请附上原文链接",
+      "llmsTxtExtraDesc": "显示在站点简介之后，可用 Markdown 列表或段落补充作者、链接和引用要求。请勿使用标题。",
+      "llmsTxtOptional": "可跳过的分类",
+      "llmsTxtOptionalDesc": "勾选的分类会移到文末的 Optional 区域，AI 在上下文有限时可跳过。",
+      "agentSearchEnabled": "生成 Agent 搜索端点",
+      "agentSearchEnabledDesc": "生成公开索引和搜索函数。使用 GitHub Pages 等静态托管时，请另行部署搜索服务并填写下方地址。",
+      "agentSearchUrl": "自定义 Agent 搜索地址",
+      "agentSearchUrlDesc": "留空使用本站 /.well-known/search。自定义 HTTPS 地址须含路径，不带凭据、查询参数或片段。",
+      "llmsTxtOptionalEmpty": "还没有分类",
+      "saveSuccess": "GEO 配置已保存",
+      "saveFailed": "GEO 配置保存失败"
     },
     "cdn": {
       "title": "CDN",
@@ -606,6 +615,9 @@
       "displayLanguage": "显示语言",
       "version": "版本"
     },
+    "searchConflict": "此项已在其他位置修改。请核对最新值后再保存。",
+    "useLatest": "使用最新值",
+    "keepDraft": "保留草稿",
     "loadFailedNoSave": "设置加载失败，请勿保存，以免用空值覆盖磁盘上的配置"
   },
   "comment": {

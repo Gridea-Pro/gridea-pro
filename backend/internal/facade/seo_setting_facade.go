@@ -1,7 +1,7 @@
 package facade
 
 import (
-	"context"
+	"errors"
 	"sync/atomic"
 
 	"gridea-pro/backend/internal/domain"
@@ -23,18 +23,27 @@ func (f *SeoSettingFacade) repository() domain.SeoSettingRepository {
 	return f.repo.Load().(domain.SeoSettingRepository)
 }
 
-func (f *SeoSettingFacade) GetSeoSetting() (domain.SeoSetting, error) {
-	ctx := WailsContext
-	if ctx == nil {
-		ctx = context.TODO()
+// 每次请求只取得一次仓库快照，切站后迟到的请求不能读写新站点。
+func (f *SeoSettingFacade) forSite(site string) (domain.SeoSettingRepository, error) {
+	repo := f.repository()
+	if site == "" || site != repo.SiteDir() {
+		return nil, errors.New("search settings site changed")
 	}
-	return f.repository().GetSeoSetting(ctx)
+	return repo, nil
 }
 
-func (f *SeoSettingFacade) SaveSeoSettingFromFrontend(setting domain.SeoSetting) error {
-	ctx := WailsContext
-	if ctx == nil {
-		ctx = context.TODO()
+func (f *SeoSettingFacade) GetSeoSetting(site string) (domain.SeoSetting, error) {
+	repo, err := f.forSite(site)
+	if err != nil {
+		return domain.SeoSetting{}, err
 	}
-	return f.repository().SaveSeoSetting(ctx, setting)
+	return repo.GetSeoSetting(ctx())
+}
+
+func (f *SeoSettingFacade) SaveSeoSettingFromFrontend(site string, original, patch map[string]any) (domain.SeoSetting, error) {
+	repo, err := f.forSite(site)
+	if err != nil {
+		return domain.SeoSetting{}, err
+	}
+	return repo.PatchSeoSetting(ctx(), original, patch)
 }

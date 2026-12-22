@@ -25,7 +25,9 @@ ref="lineRef" class="tab-transition absolute bottom-0 h-[2px] bg-primary rounded
         </div>
       </div>
 
-      <div class="flex-1 overflow-y-auto px-4 py-6">
+      <div
+        class="flex-1 min-h-0"
+        :class="currentTab === 'seo' || currentTab === 'geo' ? 'overflow-hidden' : 'overflow-y-auto px-4 py-6'">
         <TabPanels class="h-full">
           <TabPanel class="focus:outline-none">
             <basic-setting></basic-setting>
@@ -33,8 +35,11 @@ ref="lineRef" class="tab-transition absolute bottom-0 h-[2px] bg-primary rounded
           <TabPanel class="focus:outline-none">
             <pwa-setting></pwa-setting>
           </TabPanel>
-          <TabPanel class="focus:outline-none">
-            <seo-setting></seo-setting>
+          <TabPanel class="h-full focus:outline-none">
+            <SearchSetting :key="siteStore.appDir" section="seo" :editor="searchEditor" />
+          </TabPanel>
+          <TabPanel class="h-full focus:outline-none">
+            <SearchSetting :key="siteStore.appDir" section="geo" :editor="searchEditor" />
           </TabPanel>
           <TabPanel class="focus:outline-none">
             <cdn-setting></cdn-setting>
@@ -49,18 +54,26 @@ ref="lineRef" class="tab-transition absolute bottom-0 h-[2px] bg-primary rounded
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch, computed, onUnmounted } from 'vue'
+import { shallowRef, nextTick, onMounted, ref, watch, computed, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TabGroup, TabList, Tab, TabPanels, TabPanel } from '@headlessui/vue'
 import BasicSetting from './components/BasicSetting.vue'
 import PwaSetting from './components/PwaSetting.vue'
-import SeoSetting from './components/SeoSetting.vue'
+import SearchSetting from './components/SearchSetting.vue'
+import { useSiteStore } from '@/stores/site'
+import { useSearchEditor } from './searchEditor'
+import { GetSeoSetting, SaveSeoSettingFromFrontend } from '@/wailsjs/go/facade/SeoSettingFacade'
 import CdnSetting from './components/CdnSetting.vue'
 import ImageHostingSetting from './components/ImageHostingSetting.vue'
 
 const { t } = useI18n()
 
-const tabs = ['network', 'pwa', 'seo', 'cdn', 'imageHosting']
+const siteStore = useSiteStore()
+const createEditor = () => useSearchEditor(siteStore.appDir, GetSeoSetting, SaveSeoSettingFromFrontend)
+const searchEditor = shallowRef(createEditor())
+// 设置页会被 keep-alive 保留，切站时不能复用上一个站点的草稿。
+watch(() => siteStore.appDir, () => { searchEditor.value = createEditor() })
+const tabs = ['network', 'pwa', 'seo', 'geo', 'cdn', 'imageHosting']
 const currentTab = ref('network')
 
 const tabListRef = ref<any>(null)

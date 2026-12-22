@@ -47,9 +47,9 @@ type SeoSetting struct {
 	LlmsTxtExtra string `json:"llmsTxtExtra"`
 	// LlmsTxtOptionalCategories 归入「## Optional」的分类 slug：AI 上下文有限时可以跳过的内容。
 	LlmsTxtOptionalCategories []string `json:"llmsTxtOptionalCategories"`
-	// AgentSearchEnabled 生成公开索引与搜索函数，同时声明同域端点。
-	// 仅在对外域名支持函数时开启。纯静态托管无法处理检索请求。
-	AgentSearchEnabled bool `json:"agentSearchEnabled"`
+	// AgentSearchEnabled 生成公开索引与搜索函数；自定义地址为空时公布同域入口。
+	AgentSearchEnabled bool   `json:"agentSearchEnabled"`
+	AgentSearchURL     string `json:"agentSearchUrl"`
 
 	// —— 自定义代码注入 ——
 	CustomHeadCode      string `json:"customHeadCode"`
@@ -59,7 +59,8 @@ type SeoSetting struct {
 
 type SeoSettingRepository interface {
 	GetSeoSetting(ctx context.Context) (SeoSetting, error)
-	SaveSeoSetting(ctx context.Context, setting SeoSetting) error
+	SiteDir() string
+	PatchSeoSetting(ctx context.Context, original, patch map[string]any) (SeoSetting, error)
 }
 
 // DefaultSeoSetting 返回首次使用时的 SEO 默认值——开箱即用的"合理全开"。

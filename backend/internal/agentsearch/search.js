@@ -109,9 +109,10 @@ export async function onRequest(context) {
   const siteName = index.siteName || site;
 
   if (!q) {
+    const endpoint = index.endpoint || `${site}/.well-known/search?q={query}`;
     const recent = docs.filter(d => d.type === "post").slice(0, 10)
       .map(d => `- [${linkText(d.title)}](${d.url})${d.date ? ` · ${d.date}` : ""}`).join("\n");
-    return md(`# ${siteName} · Agent 搜索\n\n这是本站的 Agent 检索端点（形状对齐 Cloudflare Search for Agents，关键词检索）。\n\n用法：\`GET ${site}/.well-known/search?q=<关键词或自然语言问题>\`，可选 \`&limit=1..10\`；也支持 POST，body 为纯文本或 JSON \`{"q":"..."}\`。返回 Markdown 原文片段与出处链接，不是 AI 生成的答案。引用请附上原文链接。\n\n站点导航：${site}/llms.txt · RSS：${site}/feed.xml\n\n## 最近文章\n\n${recent}\n`);
+    return md(`# ${siteName} · Agent 搜索\n\n这是本站的 Agent 检索端点（形状对齐 Cloudflare Search for Agents，关键词检索）。\n\n用法：\`GET ${endpoint.replace("{query}", "<关键词或自然语言问题>")}\`，可选 \`&limit=1..10\`；也支持 POST，body 为纯文本或 JSON \`{"q":"..."}\`。返回 Markdown 原文片段与出处链接，不是 AI 生成的答案。引用请附上原文链接。\n\n站点导航：${site}/llms.txt · RSS：${site}/feed.xml\n\n## 最近文章\n\n${recent}\n`);
   }
 
   const tokens = tokenize(q);

@@ -110,22 +110,37 @@ type settingsSection struct {
 	load func(ctx context.Context) (interface{}, error)
 	// save 把合并后的 JSON 解析成该页的结构再保存，未知字段会被丢弃
 	save func(ctx context.Context, data []byte) error
+	// 多个进程共享的设置只写本次显式修改的字段。
+	patch func(context.Context, map[string]any, map[string]any) error
 }
 
 const maskedValue = "***"
 
 func settingsSections(svc *Services) map[string]settingsSection {
+	patchSearch := func(ctx context.Context, before, changes map[string]any) error {
+		_, err := svc.SeoSetting.PatchSeoSetting(ctx, before, changes)
+		return err
+	}
 	return map[string]settingsSection{
 		"seo": {
-			desc: "SEO: home title, meta description, Open Graph, JSON-LD, search console verification codes, analytics, sitemap/robots/llms.txt, agentSearchEnabled (/.well-known/search endpoint for AI agents, requires same-origin functions on Cloudflare Pages, Workers or EdgeOne), custom head/body code",
-			load: func(ctx context.Context) (interface{}, error) { return svc.SeoSetting.GetSeoSetting(ctx) },
-			save: func(ctx context.Context, data []byte) error {
-				var v domain.SeoSetting
-				if err := json.Unmarshal(data, &v); err != nil {
-					return err
+			desc:  "SEO: home title, meta description, Open Graph, JSON-LD, search console verification codes, analytics, sitemap/robots, custom head/body code. Includes GEO fields for compatibility; use geo for llms.txt and Agent search",
+			load:  func(ctx context.Context) (interface{}, error) { return svc.SeoSetting.GetSeoSetting(ctx) },
+			patch: patchSearch,
+		},
+		"geo": {
+			desc: "GEO: llmsTxtEnabled, llmsTxtExtra, llmsTxtOptionalCategories, agentSearchEnabled, agentSearchUrl. Use a full public HTTPS endpoint with a path and no credentials, query or fragment. Empty uses the site /.well-known/search. The generator adds ?q={query}. The service must already be deployed.",
+			load: func(ctx context.Context) (interface{}, error) {
+				v, err := svc.SeoSetting.GetSeoSetting(ctx)
+				if err != nil {
+					return nil, err
 				}
-				return svc.SeoSetting.SaveSeoSetting(ctx, v)
+				return map[string]any{
+					"llmsTxtEnabled": v.LlmsTxtEnabled, "llmsTxtExtra": v.LlmsTxtExtra,
+					"llmsTxtOptionalCategories": v.LlmsTxtOptionalCategories,
+					"agentSearchEnabled":        v.AgentSearchEnabled, "agentSearchUrl": v.AgentSearchURL,
+				}, nil
 			},
+			patch: patchSearch,
 		},
 		"cdn": {
 			desc: "CDN for site media (GitHub + jsDelivr)",
@@ -228,7 +243,7 @@ func getSettingsSectionHandler(sections map[string]settingsSection) server.ToolH
 
 func updateSettingsSectionTool(sections map[string]settingsSection) mcp.Tool {
 	return mcp.NewTool("update_settings_section",
-		mcp.WithDescription("Change fields on one of the app's other settings pages. Pass only the fields to change; nested objects are merged. Leave a secret as *** (or omit it) to keep its current value. Call get_settings_section first to see the fields."),
+		mcp.WithDescription("Change fields on one of the app's other settings pages. Pass only the fields to change; nested objects are merged. Leave a secret as *** (or omit it) to keep its current value. Call get_settings_section first to see the fields. In geo, agentSearchUrl is a public HTTPS endpoint without credentials, query or fragment. Empty restores the default."),
 		mcp.WithString("section", mcp.Description("Section name"), mcp.Required(), mcp.Enum(sectionNames(sections)...)),
 		mcp.WithString("configJson", mcp.Description("JSON object of fields to change"), mcp.Required()),
 	)
@@ -248,6 +263,13 @@ func updateSettingsSectionHandler(sections map[string]settingsSection) server.To
 		if err := json.Unmarshal([]byte(raw), &patch); err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Invalid configJson: %v", err)), nil
 		}
+		if name == "geo" || name == "seo" {
+			if value, ok := patch["agentSearchUrl"]; ok {
+				if _, ok := value.(string); !ok {
+					return mcp.NewToolResultError("agentSearchUrl must be a string; use an empty string to reset"), nil
+				}
+			}
+		}
 		current, err := sectionAsMap(ctx, sec)
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to load %s settings: %v", name, err)), nil
@@ -255,12 +277,22 @@ func updateSettingsSectionHandler(sections map[string]settingsSection) server.To
 		if unknown := unknownKeys(current, patch); len(unknown) > 0 {
 			return mcp.NewToolResultError(fmt.Sprintf("Unknown %s fields: %s. Call get_settings_section to see the fields.", name, strings.Join(unknown, ", "))), nil
 		}
-		mergePatch(current, patch)
-		data, err := json.Marshal(current)
-		if err != nil {
-			return mcp.NewToolResultError(err.Error()), nil
+		if sec.patch != nil {
+			for key, value := range patch {
+				if isSecretKey(key) && value == maskedValue {
+					delete(patch, key)
+				}
+			}
+			err = sec.patch(ctx, current, patch)
+		} else {
+			mergePatch(current, patch)
+			data, marshalErr := json.Marshal(current)
+			if marshalErr != nil {
+				return mcp.NewToolResultError(marshalErr.Error()), nil
+			}
+			err = sec.save(ctx, data)
 		}
-		if err := sec.save(ctx, data); err != nil {
+		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to save %s settings: %v", name, err)), nil
 		}
 		return mcp.NewToolResultText(fmt.Sprintf("%s settings updated: %s", name, strings.Join(sortedKeys(patch), ", "))), nil
