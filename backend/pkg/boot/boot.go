@@ -429,7 +429,8 @@ func buildMenu(
 		appSubMenu.AddText(T("app.about"), nil, aboutHandler)
 		appSubMenu.AddSeparator()
 
-		appSubMenu.AddText(T("app.preferences"), keys.CmdOrCtrl(","), func(_ *menu.CallbackData) {
+		// Cmd+, 交给前端按编辑状态分发，保留富文本的下标快捷键。
+		appSubMenu.AddText(T("app.preferences"), nil, func(_ *menu.CallbackData) {
 			application.ShowPreferences()
 		})
 

@@ -49,7 +49,7 @@ export interface ShortcutBinding {
   nativeMenuOwned?: boolean
   /** 附加激活条件（如确认弹窗未打开） */
   when?: () => boolean
-  handler: (event: KeyboardEventLike) => void
+  handler: () => void
 }
 
 export interface ParsedShortcut {
@@ -71,6 +71,7 @@ export interface ShortcutManager {
   registerMany: (bindings: ShortcutBinding[]) => () => void
   enterScope: (scope: ShortcutScope) => () => void
   isScopeActive: (scope: ShortcutScope) => boolean
+  dispatchCommand: (id: string) => boolean
   handleKeydown: (event: KeyboardEventLike) => boolean
   attach: (target?: Pick<Window, 'addEventListener' | 'removeEventListener'>) => () => void
 }
@@ -270,13 +271,26 @@ export function createShortcutManager(options: ShortcutManagerOptions = {}): Sho
     return list.some((spec) => matchShortcut(event, spec, isMac))
   }
 
+  // 原生菜单和 WebView 共用同一套命令可用性判断。
+  const enabled = (binding: ShortcutBinding, target?: EventTarget | null) =>
+    isScopeActive(binding.scope) &&
+    !(binding.scope === 'global' && binding.disableInEditor && isScopeActive('editor')) &&
+    (binding.allowInEditable || !isEditableTarget(target)) &&
+    (!binding.when || binding.when())
+
+  const dispatchCommand = (id: string): boolean => {
+    const binding = bindings.find(item => item.id === id)
+    if (!binding || !enabled(binding, typeof document === 'undefined' ? null : document.activeElement)) return false
+    binding.handler()
+    return true
+  }
+
   const handleKeydown = (event: KeyboardEventLike): boolean => {
     // 已被编辑器插件或弹窗消费过的事件不再重复处理
     if (event.defaultPrevented) return false
     if (event.isComposing || event.keyCode === 229) return false
 
     const editorActive = isScopeActive('editor')
-    const editable = isEditableTarget(event.target)
     // 优先级：editor 作用域高于 global 作用域
     const orderedScopes: ShortcutScope[] = editorActive ? ['editor', 'global'] : ['global']
 
@@ -286,13 +300,10 @@ export function createShortcutManager(options: ShortcutManagerOptions = {}): Sho
       for (const binding of bindings) {
         if (binding.scope !== scope) continue
         if (hasNativeMenu && binding.nativeMenuOwned) continue
-        if (scope === 'global' && binding.disableInEditor && editorActive) continue
-        if (!binding.allowInEditable && editable) continue
-        if (binding.when && !binding.when()) continue
-        if (!matchesAnyKey(event, binding.keys)) continue
+        if (!matchesAnyKey(event, binding.keys) || !enabled(binding, event.target)) continue
 
         event.preventDefault()
-        binding.handler(event)
+        binding.handler()
         return true
       }
     }
@@ -322,6 +333,7 @@ export function createShortcutManager(options: ShortcutManagerOptions = {}): Sho
     registerMany,
     enterScope,
     isScopeActive,
+    dispatchCommand,
     handleKeydown,
     attach,
   }

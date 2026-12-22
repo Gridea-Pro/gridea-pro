@@ -401,7 +401,7 @@ export function useArticleForm(
         // 不回写响应式 form.deleteFileName，避免额外触发深度 watch 导致保存后再次标脏
         const deleteFileName =
             originalFileName &&
-            form.fileName.toLowerCase() !== originalFileName.toLowerCase()
+            form.fileName !== originalFileName
                 ? originalFileName
                 : ''
 
@@ -458,11 +458,15 @@ export function useArticleForm(
         } else if (form.fileName) {
             originalFileName = form.fileName
         }
-        articleStatusTip.value = `${t('common.saved')} ${dayjs().format('HH:mm:ss')}`
+        articleStatusTip.value = markClean ? `${t('common.saved')} ${dayjs().format('HH:mm:ss')}` : ''
         if (markClean) {
             changedAfterLastSave.value = false
         }
     }
+
+    watch(changedAfterLastSave, (dirty) => {
+        if (dirty) articleStatusTip.value = ''
+    }, { flush: 'sync' })
 
     // 监听 posts 变化，防止进入编辑器时数据还没从后端推送过来（Wails 异步推送）
     watch(() => siteStore.posts, () => {

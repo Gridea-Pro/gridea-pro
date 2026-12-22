@@ -23,7 +23,8 @@ const {
   parseShortcut,
 } = await import('../src/helpers/shortcuts')
 
-type TestCase = { name: string; run: () => void }
+const { createSaveQueue } = await import('../src/views/articles/editor/composables/saveQueue')
+type TestCase = { name: string; run: () => void | Promise<void> }
 
 function assert(cond: unknown, msg: string): void {
   if (!cond) throw new Error(msg)
@@ -64,6 +65,65 @@ function makeEvent(
 }
 
 const cases: TestCase[] = [
+  {
+    name: '连续保存保留最后一次请求、按上次成功的文件名改名并串行发布',
+    run: async () => {
+      const snapshot = (fileName: string, published = false) => ({ fileName, deleteFileName: '', published })
+      const writes: ReturnType<typeof snapshot>[] = []
+      const complete: boolean[] = []
+      const queue = createSaveQueue(async (data: ReturnType<typeof snapshot>) => {
+        writes.push({ ...data })
+        await Promise.resolve()
+      }, (_, __, ___, ____, last) => complete.push(last), error => { throw error })
+      const done = queue.enqueue(snapshot('a'), 'save', 1)
+      queue.enqueue(snapshot('a'), 'save', 1)
+      queue.enqueue(snapshot('b'), 'save', 2)
+      queue.enqueue(snapshot('c', true), 'publish', 3)
+      assert(writes.length === 1, '不能并发写入')
+      await done
+      assert(writes.length === 2 && writes[1].fileName === 'c' && writes[1].published, '发布意图丢失')
+      assert(writes[1].deleteFileName === 'a', '应从已落盘的 a 改名')
+      assert(complete.join() === 'false,true', '只能在最后一次完成时提示')
+    },
+  },
+  {
+    name: '两次快捷保存都落盘，失败后不继续执行积压的发布，允许重试',
+    run: async () => {
+      const make = (content: string) => ({ content, fileName: 'post', deleteFileName: '', published: false })
+      const writes: string[] = []
+      let errors = 0
+      const queue = createSaveQueue(async (data: ReturnType<typeof make>) => {
+        writes.push(data.content)
+        if (data.content === 'C') throw new Error('failed')
+      }, () => {}, () => { errors++ })
+      const first = queue.enqueue(make('A'), 'save', 1)
+      queue.enqueue(make('B'), 'save', 2)
+      await first
+      const failed = queue.enqueue(make('C'), 'save', 3)
+      queue.enqueue(make('D'), 'publish', 4)
+      await failed
+      await queue.enqueue(make('E'), 'draft', 5)
+      assert(writes.join() === 'A,B,C,E' && errors === 1, '请求次序或重试错误')
+    },
+  },
+  {
+    name: '原生菜单和键盘共用编辑器、弹窗与命令作用域保护',
+    run: () => {
+      const mgr = createShortcutManager({ isMac: true, hasNativeMenu: true })
+      let calls = 0
+      let modal = false
+      mgr.register({ id: 'deploy', keys: 'Mod+Shift+D', scope: 'global', disableInEditor: true,
+        nativeMenuOwned: true, when: () => !modal, handler: () => { calls++ } })
+      const leave = mgr.enterScope('editor')
+      assert(!mgr.dispatchCommand('deploy'), '写作时原生菜单不能部署')
+      leave()
+      modal = true
+      assert(!mgr.dispatchCommand('deploy'), '弹窗内不能部署')
+      modal = false
+      mgr.handleKeydown(makeEvent({ key: 'd', metaKey: true, shiftKey: true }))
+      assert(mgr.dispatchCommand('deploy') && calls === 1, '菜单和键盘只能触发一次')
+    },
+  },
   {
     name: 'parseShortcut 正确解析常规键与末尾 + 键',
     run: () => {
@@ -308,7 +368,7 @@ const cases: TestCase[] = [
 let failed = 0
 for (const c of cases) {
   try {
-    c.run()
+    await c.run()
     console.log(`✓ ${c.name}`)
   } catch (e) {
     failed++

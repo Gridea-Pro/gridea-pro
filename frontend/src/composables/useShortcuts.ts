@@ -6,7 +6,7 @@
  * - 组件按自身生命周期注册/注销快捷键及作用域，防止组件卸载后残留监听。
  */
 
-import { onMounted, onUnmounted } from 'vue'
+import { onActivated, onDeactivated, onMounted, onUnmounted } from 'vue'
 import {
   createShortcutManager,
   isMacPlatform,
@@ -44,7 +44,8 @@ export function useShortcuts(
   let disposeBindings: (() => void) | null = null
   let leaveScope: (() => void) | null = null
 
-  onMounted(() => {
+  const start = () => {
+    if (disposeBindings) return
     const manager = getSharedManager()
     if (activeSubscribers === 0) {
       detachWindowListener = manager.attach()
@@ -55,9 +56,10 @@ export function useShortcuts(
       leaveScope = manager.enterScope(options.activateScope)
     }
     disposeBindings = manager.registerMany(bindings)
-  })
+  }
 
-  onUnmounted(() => {
+  const stop = () => {
+    if (!disposeBindings) return
     disposeBindings?.()
     disposeBindings = null
     leaveScope?.()
@@ -68,5 +70,11 @@ export function useShortcuts(
       detachWindowListener()
       detachWindowListener = null
     }
-  })
+  }
+
+  onMounted(start)
+  onActivated(start)
+  onDeactivated(stop)
+  onUnmounted(stop)
+  return getSharedManager().dispatchCommand
 }

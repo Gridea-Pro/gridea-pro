@@ -1,6 +1,7 @@
 package boot
 
 import (
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -62,6 +63,9 @@ func TestBuildMenuAcceleratorsNoConflict(t *testing.T) {
 		}
 	}
 
+	if runtime.GOOS == "darwin" && byLabel[T("app.preferences")] != nil {
+		t.Error("原生菜单不得抢占编辑器下标快捷键")
+	}
 	if got := formatAccelerator(byLabel[T("file.save")]); got != formatAccelerator(keys.CmdOrCtrl("s")) {
 		t.Errorf("file.save 快捷键应为 CmdOrCtrl+s，实际为 %q", got)
 	}

@@ -246,7 +246,7 @@ const confirmClose = () => {
 // ── 生命周期 ────────────────────────────────────────────
 
 // ── 菜单事件：预览 / 复制 HTML ────────────────────────────
-// 后端菜单发 menu:toggle-preview / menu:copy-html → MainLayout 转 editor:* → 此处消费。
+// 预览走统一快捷键分发，复制 HTML 由菜单事件触发。
 // 此前这两个事件（及 find/replace）全无监听，点了菜单/按快捷键静默无响应。
 // find/replace 因 Tiptap 无内置查找替换，已从原生菜单移除，不在此处接。
 const handleTogglePreview = () => {
@@ -297,13 +297,11 @@ useShortcuts(
 onMounted(() => {
     buildCurrentForm()
     setupEvents()
-    EventsOn('editor:toggle-preview', handleTogglePreview)
     EventsOn('editor:copy-html', handleCopyHtml)
 })
 
 onUnmounted(() => {
     cleanupEvents()
-    EventsOff('editor:toggle-preview')
     EventsOff('editor:copy-html')
 })
 </script>
