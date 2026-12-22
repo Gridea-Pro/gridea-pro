@@ -280,6 +280,7 @@
       "resetConfirm": "Reset theme config to defaults?",
       "addItem": "Add Item",
       "selectColor": "Select color",
+      "noMatchingPosts": "No matching published posts",
       "selectPost": "Select Post",
       "resetToDefaults": "Reset to defaults",
       "uploadFailed": "Upload failed",

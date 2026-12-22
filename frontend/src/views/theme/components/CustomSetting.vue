@@ -54,25 +54,9 @@
                   </Popover>
                 </div>
 
-                <!-- Post Input -->
-                <div v-if="item.type === 'input' && item.card === 'post'" class="max-w-sm">
-                  <Popover>
-                    <PopoverTrigger as-child>
-                      <button
-                        class="w-full text-left px-3 py-2 border border-input rounded-md bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                        {{ form[item.name] || t('settings.theme.selectPost') }}
-                      </button>
-                    </PopoverTrigger>
-                    <PopoverContent class="w-80 p-0">
-                      <div class="max-h-96 overflow-auto">
-                        <article-select-card :posts="postsWithLink"
-                          @select="handlePostSelected($event, item.name);"></article-select-card>
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                  <div v-if="form[item.name]" class="text-xs text-muted-foreground mt-1">{{
-                    getPostTitleByLink(form[item.name]) }}</div>
-                </div>
+                <ArticleSelectCard
+                  v-if="item.type === 'input' && item.card === 'post'"
+                  v-model="form[item.name]" :posts="postsWithLink" :label="item.label" />
 
                 <!-- Select -->
                 <div v-if="item.type === 'select' && item.options" class="max-w-sm">
@@ -181,6 +165,10 @@
                         <Input v-model="configItem[field.name]" />
                       </div>
 
+                      <ArticleSelectCard
+                        v-if="field.type === 'input' && field.card === 'post'"
+                        v-model="configItem[field.name]" :posts="postsWithLink" :label="field.label" />
+
                       <!-- Array Item Select -->
                       <div v-if="field.type === 'select'" class="max-w-sm">
                         <Select :model-value="String(configItem[field.name] || '')"
@@ -273,6 +261,7 @@ import SourceEditor from '@/components/editor/SourceEditor.vue'
 import FooterBox from '@/components/FooterBox/index.vue'
 import ColorCard from '@/components/ColorCard/index.vue'
 import ArticleSelectCard from '@/views/articles/list/components/ArticleSelectCard.vue'
+import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -320,17 +309,12 @@ watch(groups, (newVal) => {
   }
 }, { immediate: true })
 
-const postsWithLink = computed(() => {
-  if (!siteStore.site.posts) return []
-  const list = siteStore.site.posts.map((post: any) => {
-    return {
-      ...post,
-      link: postUrl(siteStore.currentDomain || '', siteStore.site.themeConfig?.postPath, post.fileName || ''),
-    }
-  }).filter((post: any) => post.data && post.data.published)
-
-  return list
-})
+const postsWithLink = computed(() => siteStore.posts
+  .filter((post) => post.published && post.fileName)
+  .map((post) => ({
+    title: post.title,
+    link: postUrl(siteStore.currentDomain, siteStore.themeConfig.postPath, post.fileName).replace(/\/?$/, '/'),
+  })))
 
 const getImageUrl = (path: string) => {
   if (!path) return ''
@@ -346,14 +330,14 @@ const getImageUrl = (path: string) => {
   return `/local-file?path=${encodeURIComponent(fullPath)}`
 }
 
+// 列表项会被原地编辑，不能让未保存的改动写进站点状态或主题默认值。
+const copyConfig = <T,>(value: T): T => JSON.parse(JSON.stringify(value))
+
 const loadCustomConfig = () => {
-  const keys = Object.keys(siteStore.site.themeCustomConfig || {})
-  keys.forEach((key: string) => {
-    form[key] = siteStore.site.themeCustomConfig[key]
-  })
+  Object.assign(form, copyConfig(siteStore.themeCustomConfig))
   currentThemeConfig.value.forEach((item) => {
-    if (form[item.name] === undefined) {
-      form[item.name] = item.value
+    if (form[item.name] === undefined && item.value !== undefined) {
+      form[item.name] = copyConfig(item.value)
     }
   })
 }
@@ -362,16 +346,13 @@ onMounted(() => {
   loadCustomConfig()
 })
 
-const getPostTitleByLink = (link: string) => {
-  const foundPost = postsWithLink.value.find((post: any) => post.link === link)
-  return (foundPost && foundPost.data && foundPost.data.title) || ''
-}
-
 const saveThemeCustomConfig = async () => {
-  console.log('this.form', form)
   try {
-    await SaveThemeCustomConfigFromFrontend(form, formSiteDir, formThemeName)
-    siteStore.site.themeCustomConfig = { ...form }
+    const saved = copyConfig(form)
+    await SaveThemeCustomConfigFromFrontend(saved, formSiteDir, formThemeName)
+    if (siteStore.appDir === formSiteDir && siteStore.themeConfig.themeName === formThemeName) {
+      siteStore.themeCustomConfig = saved
+    }
     toast.success(t('settings.theme.configSaved'))
   } catch (e) {
     console.error(e)
@@ -383,7 +364,8 @@ const resetThemeCustomConfig = () => {
   confirmReset(async () => {
     try {
       await SaveThemeCustomConfigFromFrontend({}, formSiteDir, formThemeName)
-      siteStore.site.themeCustomConfig = {}
+      if (siteStore.appDir !== formSiteDir || siteStore.themeConfig.themeName !== formThemeName) return
+      siteStore.themeCustomConfig = {}
       Object.keys(form).forEach(key => {
         delete form[key]
       })
@@ -401,15 +383,6 @@ const handleColorChange = (color: string, name: string, arrayIndex?: number, fie
     form[name] = color
   } else if (arrayIndex !== undefined && fieldName !== undefined) {
     form[name][arrayIndex][fieldName] = color
-  }
-}
-
-const handlePostSelected = (postUrl: string, name: string, arrayIndex?: number, fieldName?: string) => {
-  console.log('postUrl', postUrl)
-  if (arrayIndex === undefined) {
-    form[name] = postUrl
-  } else if (arrayIndex !== undefined && fieldName !== undefined) {
-    form[name][arrayIndex][fieldName] = postUrl
   }
 }
 
@@ -451,7 +424,6 @@ const resetFormItem = (formItemName: string, arrayFieldItemName?: string, config
 }
 
 const deleteConfigItem = (formItem: any[], index: number) => {
-  console.log('run...', formItem, index)
   formItem.splice(index, 1)
 }
 

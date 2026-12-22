@@ -295,6 +295,7 @@
       "resetConfirm": "Réinitialiser la configuration du thème par défaut ?",
       "addItem": "Ajouter un élément",
       "selectColor": "Sélectionner une couleur",
+      "noMatchingPosts": "Aucun article publié correspondant",
       "selectPost": "Sélectionner un article",
       "resetToDefaults": "Réinitialiser par défaut",
       "uploadFailed": "Échec du téléchargement",

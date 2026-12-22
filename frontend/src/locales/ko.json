@@ -295,6 +295,7 @@
       "resetConfirm": "이 작업은 테마 설정을 초기 상태로 복원합니다. 초기화하시겠습니까?",
       "addItem": "항목 추가",
       "selectColor": "색상 선택",
+      "noMatchingPosts": "일치하는 게시글이 없습니다",
       "selectPost": "글 선택",
       "resetToDefaults": "기본값으로 초기화",
       "uploadFailed": "업로드 실패",

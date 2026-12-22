@@ -280,6 +280,7 @@
       "resetConfirm": "此操作将会使该主题配置恢复到初始状态，确认重置吗？",
       "addItem": "添加项目",
       "selectColor": "选择颜色",
+      "noMatchingPosts": "没有匹配的已发布文章",
       "selectPost": "选择文章",
       "resetToDefaults": "重置为默认",
       "uploadFailed": "上传失败",

@@ -295,6 +295,7 @@
       "resetConfirm": "Ripristinare la configurazione del tema ai valori predefiniti?",
       "addItem": "Aggiungi elemento",
       "selectColor": "Seleziona colore",
+      "noMatchingPosts": "Nessun articolo pubblicato corrispondente",
       "selectPost": "Seleziona articolo",
       "resetToDefaults": "Ripristina valori predefiniti",
       "uploadFailed": "Caricamento fallito",

@@ -295,6 +295,7 @@
       "resetConfirm": "この操作はテーマ設定を初期状態に戻します。リセットしますか？",
       "addItem": "項目を追加",
       "selectColor": "色を選択",
+      "noMatchingPosts": "該当する公開記事がありません",
       "selectPost": "記事を選択",
       "resetToDefaults": "デフォルトにリセット",
       "uploadFailed": "アップロードに失敗しました",
