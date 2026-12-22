@@ -1,89 +1,64 @@
 <template>
-  <p v-if="loadFailed" role="alert" class="text-sm text-destructive">{{ t('settings.loadFailedNoSave') }}</p>
-  <div v-else-if="ready" class="pb-24 pt-4 pl-32">
-    <div class="flex flex-col md:flex-row gap-8">
-      <!-- Sidebar -->
-      <aside class="w-full md:w-48 flex-shrink-0 md:border-r md:border-border md:pr-6">
-        <nav class="space-y-1 sticky top-0">
-          <button
-            v-for="g in groups" :key="g.key" :aria-current="activeGroup === g.key ? 'true' : undefined"
-            :class="[
-            'w-full h-12 text-left px-3 py-2 text-sm rounded-md transition-colors',
-            activeGroup === g.key
-              ? 'text-primary bg-primary/10 font-medium cursor-pointer'
-              : 'text-muted-foreground hover:bg-primary/10 hover:text-foreground cursor-pointer'
-          ]" @click="activeGroup = g.key">
-            {{ g.label }}
-          </button>
-        </nav>
-      </aside>
+  <p v-if="loadFailed" role="alert" class="p-6 text-sm text-destructive">{{ t('settings.loadFailedNoSave') }}</p>
+  <div v-else-if="ready" class="@container flex h-full flex-col">
+    <div class="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col @2xl:flex-row">
+      <nav
+        :aria-label="t(`settings.${section}.title`)"
+        class="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-4 py-2 @2xl:my-8 @2xl:w-48 @2xl:flex-col @2xl:overflow-y-auto @2xl:border-r @2xl:border-b-0 @2xl:px-5 @2xl:py-0">
+        <button
+          v-for="g in groups" :key="g.key" type="button"
+          :aria-current="activeGroup === g.key ? 'true' : undefined"
+          class="flex min-h-10 shrink-0 cursor-pointer items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap transition-colors @2xl:whitespace-normal"
+          :class="activeGroup === g.key
+            ? 'bg-primary/10 font-medium text-primary'
+            : 'text-muted-foreground hover:bg-primary/10 hover:text-foreground'"
+          @click="activeGroup = g.key">
+          {{ g.label }}
+          <AlertCircle
+            v-if="conflictGroups.has(g.key)" class="size-3.5 shrink-0 text-destructive"
+            :aria-label="t('settings.searchConflict')" />
+        </button>
+      </nav>
 
-      <!-- Right Content -->
-      <div class="flex-1 min-w-0">
-        <div class="space-y-6 max-w-2xl">
-          <div v-for="field in activeFields" :key="field.name" class="space-y-2">
-            <div v-if="editor.conflicts.has(field.name)" role="alert" data-search-conflict class="space-y-2 rounded-md border p-3 text-sm">
-              <p class="font-medium">{{ field.label }}</p>
-              <p>{{ t('settings.searchConflict') }}</p>
-              <p class="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2">{{ conflictValue(field.name) }}</p>
-              <div class="flex gap-2">
-                <Button size="sm" variant="outline" @click="editor.resolve(field.name, false)">{{ t('settings.useLatest') }}</Button>
-                <Button size="sm" variant="outline" @click="editor.resolve(field.name, true)">{{ t('settings.keepDraft') }}</Button>
-              </div>
+      <div ref="content" class="min-w-0 flex-1 overflow-y-auto px-5 py-6 @2xl:px-9 @2xl:py-8">
+        <div class="space-y-6">
+          <div v-for="field in activeFields" :key="field.name" class="min-w-0 space-y-2">
+            <div class="flex items-center justify-between gap-4">
+              <label :id="field.name + '-label'" :for="field.name" class="text-sm font-medium">
+                {{ field.label }}
+              </label>
+              <Switch
+                v-if="field.type === 'switch'" :id="field.name" size="sm"
+                :checked="!!form[field.name]" :aria-labelledby="field.name + '-label'"
+                @update:checked="(v: boolean) => form[field.name] = v" />
             </div>
-            <!-- Switch -->
-            <template v-if="field.type === 'switch'">
-              <div class="flex justify-between items-center" :class="{ 'max-w-sm': section === 'seo' }">
-                <label class="text-sm font-medium text-foreground">{{ field.label }}</label>
-                <Switch :checked="!!form[field.name]" @update:checked="(v: boolean) => form[field.name] = v" size="sm" />
-              </div>
-              <div v-if="field.desc" class="text-xs text-muted-foreground">{{ field.desc }}</div>
-            </template>
 
-            <!-- Input -->
-            <template v-else-if="field.type === 'input'">
-              <label class="block text-sm font-medium text-foreground">{{ field.label }}</label>
-              <div :class="{ 'max-w-sm': section === 'seo' }">
-                <Input
-                  v-model="form[field.name]" :placeholder="field.placeholder" :aria-label="field.label"
-                  :type="field.name === 'agentSearchUrl' ? 'url' : 'text'"
-                  :data-search-endpoint="field.name === 'agentSearchUrl' ? '' : undefined"
-                  :aria-invalid="field.name === 'agentSearchUrl' && invalidUrl"
-                  @update:model-value="invalidUrl = false" />
-              </div>
-              <div v-if="field.desc" class="text-xs" :class="field.name === 'agentSearchUrl' && invalidUrl ? 'text-destructive' : 'text-muted-foreground'">
-                {{ field.desc }}
-              </div>
-            </template>
-
-            <!-- Textarea -->
-            <template v-else-if="field.type === 'textarea'">
-              <label class="block text-sm font-medium text-foreground">{{ field.label }}</label>
-              <div :class="{ 'max-w-sm': section === 'seo' }">
-                <Textarea v-model="form[field.name]" :placeholder="field.placeholder" :rows="field.rows || 4" />
-              </div>
-              <div v-if="field.desc" class="text-xs text-muted-foreground">{{ field.desc }}</div>
-            </template>
-
-            <!-- 分类多选（按 slug 存） -->
+            <Input
+              v-if="field.type === 'input' || field.type === 'picture-upload'"
+              :id="field.name" v-model="form[field.name]" :placeholder="field.placeholder"
+              :type="field.name === 'agentSearchUrl' ? 'url' : 'text'"
+              :aria-invalid="field.name === 'agentSearchUrl' && invalidUrl"
+              :aria-describedby="field.name + '-help'"
+              @update:model-value="invalidUrl = false" />
+            <Textarea
+              v-else-if="field.type === 'textarea'" :id="field.name" v-model="form[field.name]"
+              :placeholder="field.placeholder" :rows="field.rows || 4" />
             <template v-else-if="field.type === 'category-multi'">
-              <label class="block text-sm font-medium text-foreground">{{ field.label }}</label>
-              <div v-if="siteStore.site.categories.length" class="flex flex-wrap gap-x-5 gap-y-2">
-                <label v-for="c in siteStore.site.categories" :key="c.id"
-                  class="flex items-center gap-2 text-sm text-foreground cursor-pointer">
-                  <Checkbox :checked="(form[field.name] || []).includes(c.slug)"
+              <div
+                v-if="siteStore.site.categories.length" role="group" :aria-labelledby="field.name + '-label'"
+                class="flex flex-wrap gap-x-5 gap-y-2">
+                <label
+                  v-for="c in siteStore.site.categories" :key="c.id"
+                  class="flex cursor-pointer items-center gap-2 text-sm">
+                  <Checkbox
+                    :checked="(form[field.name] || []).includes(c.slug)"
                     @update:checked="(v: boolean) => toggleSlug(field.name, c.slug, v)" />
                   {{ c.name }}
                 </label>
               </div>
-              <div v-else class="text-xs text-muted-foreground">{{ t('settings.geo.llmsTxtOptionalEmpty') }}</div>
-              <div v-if="field.desc" class="text-xs text-muted-foreground">{{ field.desc }}</div>
+              <p v-else class="text-xs text-muted-foreground">{{ t('settings.geo.llmsTxtOptionalEmpty') }}</p>
             </template>
-
-            <!-- Picture Upload -->
-            <template v-else-if="field.type === 'picture-upload'">
-              <label class="block text-sm font-medium text-foreground">{{ field.label }}</label>
-              <Input v-model="form[field.name]" :placeholder="field.placeholder" class="max-w-sm" />
+            <template v-if="field.type === 'picture-upload'">
               <div class="flex items-start gap-4">
                 <div
                   class="w-24 h-24 border border-dashed border-input rounded-lg flex items-center justify-center cursor-pointer hover:border-primary transition-colors relative overflow-hidden bg-background shrink-0"
@@ -104,33 +79,47 @@
                   </div>
                 </div>
               </div>
-              <div v-if="field.desc" class="text-xs text-muted-foreground">{{ field.desc }}</div>
             </template>
+
+            <p
+              v-if="field.desc" :id="field.name + '-help'" class="text-xs leading-relaxed break-words"
+              :class="field.name === 'agentSearchUrl' && invalidUrl ? 'text-destructive' : 'text-muted-foreground'">
+              {{ field.desc }}
+            </p>
+            <div
+              v-if="editor.conflicts.has(field.name)" role="alert" data-search-conflict
+              class="space-y-2 border-l-2 border-primary pl-3 text-xs">
+              <p class="font-medium">{{ t('settings.searchConflict') }}</p>
+              <p class="max-h-24 overflow-auto break-words whitespace-pre-wrap text-muted-foreground select-text">{{ conflictValue(field.name) }}</p>
+              <div class="flex flex-wrap gap-2">
+                <Button
+                  size="sm" variant="outline" class="h-7 rounded-full text-xs"
+                  @click="editor.resolve(field.name, false)">{{ t('settings.useLatest') }}</Button>
+                <Button
+                  size="sm" variant="outline" class="h-7 rounded-full text-xs"
+                  @click="editor.resolve(field.name, true)">{{ t('settings.keepDraft') }}</Button>
+              </div>
+            </div>
           </div>
         </div>
-
-        <footer-box>
-          <div class="flex justify-end items-center w-full">
-            <Button
-              variant="default"
-              :disabled="saving"
-              class="w-18 h-8 text-xs justify-center rounded-full bg-primary text-background hover:bg-primary/90 cursor-pointer"
-              @click="submit">
-              {{ t('common.save') }}
-            </Button>
-          </div>
-        </footer-box>
       </div>
     </div>
+
+    <footer class="flex shrink-0 justify-end border-t border-border bg-background px-6 py-3">
+      <Button
+        :disabled="saving" class="h-8 min-w-18 cursor-pointer rounded-full text-xs"
+        @click="submit">
+        {{ t('common.save') }}
+      </Button>
+    </footer>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, onMounted, nextTick } from 'vue'
-import { Upload } from '@lucide/vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { AlertCircle, Upload } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from '@/helpers/toast'
-import FooterBox from '@/components/FooterBox/index.vue'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -270,6 +259,12 @@ const fields = computed<FieldDef[]>(() => props.section === 'geo' ? [
 const activeGroup = ref(groups.value[0].key)
 const activeFields = computed(() => fields.value.filter(f => f.group === activeGroup.value))
 
+const content = ref<HTMLElement | null>(null)
+const conflictGroups = computed(() => new Set(
+  fields.value.filter(field => props.editor.conflicts.has(field.name)).map(field => field.group),
+))
+watch(activeGroup, () => { content.value?.scrollTo(0, 0) })
+
 const conflictValue = (name: string) => {
   const value = props.editor.conflicts.get(name)
   if (typeof value === 'boolean') return t(value ? 'settings.network.enabled' : 'settings.network.disabled')
@@ -302,7 +297,7 @@ const submit = async () => {
       if (conflict) {
         activeGroup.value = conflict.group
         await nextTick()
-        document.querySelector('[data-search-conflict]')?.scrollIntoView({ block: 'center' })
+        content.value?.querySelector('[data-search-conflict]')?.scrollIntoView({ block: 'center' })
       }
     }
   } catch (e) {
@@ -311,7 +306,7 @@ const submit = async () => {
       activeGroup.value = 'agent'
       invalidUrl.value = true
       await nextTick()
-      document.querySelector<HTMLInputElement>('[data-search-endpoint]')?.focus()
+      content.value?.querySelector<HTMLInputElement>('#agentSearchUrl')?.focus()
       toast.error(t('settings.geo.agentSearchUrlDesc'))
       return
     }
