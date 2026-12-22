@@ -310,6 +310,26 @@ figure { margin: 1.5em 0; }
 .mod-post__foot  { margin-top: 60px; }
 .mod-post__poster { margin-top: 10px; }
 
+.mod-post__related {
+  margin-top: 40px;
+  font-size: 10pt;
+  color: var(--text-muted);
+  line-height: 2em;
+  border-left: solid 2px var(--accent-color);
+  padding-left: 15px;
+}
+.mod-post__related-title {
+  font-size: 10pt;
+  font-weight: normal;
+  margin: 0;
+}
+.mod-post__related ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mod-post__related time { margin-left: 10px; }
+
 .mod-post__entry {
   font-size: 1rem;
   text-align: justify;

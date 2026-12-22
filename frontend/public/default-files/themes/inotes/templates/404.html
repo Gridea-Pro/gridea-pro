@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    {{/* 不用公共 head：Go 模板里传不进页面自己的标题 */}}
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>404 | {{.ThemeConfig.SiteName}}</title>
+    <link rel="shortcut icon" href="/favicon.ico?v={{.Site.Utils.Now}}">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@2.3.0/fonts/remixicon.css" rel="stylesheet">
+    <link rel="stylesheet" href="/styles/main.css">
+    {{template "feed" .}}
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Droid+Serif:400,700">
+
+    {{if .Site.CustomConfig.ga}}
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{.Site.CustomConfig.ga}}"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag('js', new Date());
+
+      gtag('config', '{{.Site.CustomConfig.ga}}');
+    </script>
+    {{end}}
+</head>
+
+<body>
+    <div class="main">
+        <div class="main-content">
+            {{template "header" .}}
+
+            <div style="padding: 80px 32px; text-align: center;">
+                <h1 style="margin: 0 0 16px; font-size: 64px; font-weight: bold;">404</h1>
+                <p style="margin: 0 0 32px; color: #868e96;">你要找的页面不存在</p>
+                <a href="{{.ThemeConfig.Domain}}/">返回首页</a>
+            </div>
+
+            {{template "footer" .}}
+        </div>
+    </div>
+</body>
+
+</html>

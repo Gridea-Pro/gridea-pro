@@ -2,12 +2,6 @@
 
 {% block title %}{{ post.title }} | {{ config.siteName }}{% endblock %}
 
-{% block head %}
-{% if post.feature %}
-<meta property="og:image" content="{{ post.feature }}">
-{% endif %}
-{% endblock %}
-
 {% block content %}
 <article class="post-detail">
   <header class="post-header">
@@ -70,6 +64,23 @@
       <span class="post-nav-arrow">←</span>
     </a>
   </div>
+  {% endif %}
+
+  {# Related Posts #}
+  {% if post.relatedPosts %}
+  <section class="post-related">
+    <div class="post-nav-label">Related Posts</div>
+    <ul class="post-related-list">
+      {% for item in post.relatedPosts %}
+      <li>
+        <a href="{{ item.link }}" class="post-related-link">
+          <span class="post-related-title">{{ item.title }}</span>
+          <span class="post-related-date">{{ item.dateFormat }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
   {% endif %}
 </article>
 {% endblock %}

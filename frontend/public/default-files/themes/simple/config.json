@@ -1,6 +1,7 @@
 {
   "name": "Simple",
   "version": "1.1.0",
+  "engine": "ejs",
   "author": "Eliauk",
   "credits": "原作：EryouHao（Gridea 原版主题）",
   "customConfig": [

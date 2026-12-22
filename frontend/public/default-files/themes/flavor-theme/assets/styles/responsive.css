@@ -121,6 +121,11 @@
     width: 90px;
   }
 
+  /* ── Related Posts ── */
+  .related-posts__grid {
+    grid-template-columns: 1fr;
+  }
+
   /* ── Hero Section ── */
   .hero-section {
     height: 280px;
