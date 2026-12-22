@@ -1112,6 +1112,10 @@ p {
   padding: 0.5rem 0;
 }
 
+.memo-item {
+  scroll-margin-top: calc(var(--nav-height) + 16px);
+}
+
 .search-result-item {
   display: block;
   padding: 0.875rem 1.25rem;

@@ -42,25 +42,14 @@
             </article>
 
 
-            <% if (post.link.indexOf('about')===-1) { %>
-                <%- include('./includes/post-tags') %>
-                    <% } %>
+            <%- include('./includes/post-tags') %>
+            <div class="mod-post__poster"></div>
+        </div>
 
-                        <div class="mod-post__poster">
-                        </div>
-
-                        </div>
-
-                        <% if (post.link.indexOf('about')===-1) { %>
-                            <%- include('./includes/post-pagination') %>
-                                <%- include('./includes/post-related') %>
-                                <% } %>
-
-                                    <%- include('./includes/comments') %>
-                                        <%- include('./includes/reading-progress') %>
-                                            <%- include('./includes/footer') %>
-
-
+        <%- include('./includes/post-pagination') %>
+        <%- include('./includes/post-related') %>
+        <%- include('./includes/comments') %>
+        <%- include('./includes/reading-progress') %>
+        <%- include('./includes/footer') %>
     </body>
-
     </html>
