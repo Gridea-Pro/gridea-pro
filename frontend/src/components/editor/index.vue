@@ -644,8 +644,8 @@ function focus() {
 }
 
 function onKeydown(e: KeyboardEvent) {
-  // 透传 Ctrl/Cmd+S 等给父级（沿用 Monaco 时代的保存行为）
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+  // 透传纯 Ctrl/Cmd+S（排除 Shift/Alt，避免误拦截 Ctrl+Shift+S 删除线）
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') {
     emit('keydown', e)
   }
 }

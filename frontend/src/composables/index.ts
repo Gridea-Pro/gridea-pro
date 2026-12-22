@@ -3,5 +3,6 @@
  */
 
 export { useImageUrl } from './useImageUrl'
+export { useShortcuts } from './useShortcuts'
 
 
