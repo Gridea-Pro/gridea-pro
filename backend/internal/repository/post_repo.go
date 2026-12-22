@@ -151,7 +151,11 @@ func (r *postRepository) save(ctx context.Context, post *domain.Post, isUpdate b
 
 	// 入口归一：保证写盘/缓存键用的 FileName 是裸名（消除 .md 双扩展 / 缓存失同步）
 	post.FileName = normalizeFileName(post.FileName)
-	post.DeleteFileName = normalizeFileName(post.DeleteFileName)
+	source := normalizeFileName(post.DeleteFileName)
+	if post.DeleteFileName != "" && source == "" {
+		return errors.New("invalid rename source")
+	}
+	post.DeleteFileName = source
 
 	// Ensure cache is loaded before modifying it (to avoid partial state if saving without listing first)
 	// Although we are locking, consistency suggests we should have loaded state.
@@ -173,6 +177,32 @@ func (r *postRepository) save(ctx context.Context, post *domain.Post, isUpdate b
 		return err
 	}
 
+	postPath := filepath.Join(postsDir, post.FileName+".md")
+	renaming := isUpdate && source != "" && source != post.FileName
+	var oldPath string
+	if renaming {
+		oldPath = filepath.Join(postsDir, source+".md")
+		// 缓存里的文章可能已被另一端替换，不能仅凭旧文件名移除磁盘上的文章。
+		raw, err := os.ReadFile(oldPath)
+		if err != nil {
+			return fmt.Errorf("read original post: %w", err)
+		}
+		original, err := r.parsePost(string(raw), source+".md")
+		if err != nil {
+			return err
+		}
+		if original.ID != "" && post.ID != original.ID {
+			return errors.New("original post has changed")
+		}
+	}
+	if !isUpdate || renaming {
+		if _, err := os.Lstat(postPath); err == nil {
+			return fmt.Errorf("post file already exists: %s", post.FileName)
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+	}
+
 	// 强制补充唯一 ID
 	if post.ID == "" {
 		const alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -180,10 +210,18 @@ func (r *postRepository) save(ctx context.Context, post *domain.Post, isUpdate b
 		post.ID = id
 	}
 
+	committed := false
 	feature := post.FeatureImagePath
 
 	// Handle Image Copy
-	if post.FeatureImage.Name != "" && post.FeatureImage.Path != "" && isImageExt(post.FeatureImage.Path) {
+	if post.FeatureImage.Path != "" && isImageExt(post.FeatureImage.Path) && pathInsideDir(post.FeatureImage.Path, postImageDir) {
+		// 已入库的封面可能被多篇文章共用，改网址或再次保存都无需移动源文件。
+		rel, err := filepath.Rel(cleanAbsPath(postImageDir), cleanAbsPath(post.FeatureImage.Path))
+		if err != nil {
+			return err
+		}
+		feature = "/post-images/" + filepath.ToSlash(rel)
+	} else if post.FeatureImage.Name != "" && post.FeatureImage.Path != "" && isImageExt(post.FeatureImage.Path) {
 		srcPath := post.FeatureImage.Path
 		ext := filepath.Ext(post.FeatureImage.Name)
 
@@ -197,15 +235,24 @@ func (r *postRepository) save(ctx context.Context, post *domain.Post, isUpdate b
 		}
 
 		newPath := filepath.Join(postImageDir, post.FileName+ext)
-		// 源路径与目标路径相同时跳过复制，避免 CopyFile 将文件截断为 0 字节
-		if sameFilePath(srcPath, newPath) {
-			feature = "/post-images/" + post.FileName + ext
-		} else if err := CopyFile(srcPath, newPath); err == nil {
-			feature = "/post-images/" + post.FileName + ext
-			if pathInsideDir(post.FeatureImage.Path, postImageDir) {
-				_ = os.Remove(post.FeatureImage.Path)
+		if renaming {
+			// 新封面与文章一起改名时，不覆盖目标位置已有的资源。
+			data, err := os.ReadFile(srcPath)
+			if err != nil {
+				return err
 			}
+			if err := writeFileAtomic(newPath, data, 0644, os.Link); err != nil {
+				return fmt.Errorf("save cover: %w", err)
+			}
+			defer func() {
+				if !committed {
+					_ = os.Remove(newPath)
+				}
+			}()
+		} else if err := CopyFile(srcPath, newPath); err != nil {
+			return fmt.Errorf("save cover: %w", err)
 		}
+		feature = "/post-images/" + post.FileName + ext
 	}
 	if feature == "" && post.Feature != "" {
 		feature = post.Feature
@@ -243,57 +290,32 @@ func (r *postRepository) save(ctx context.Context, post *domain.Post, isUpdate b
 
 	mdContent := fmt.Sprintf("---\n%s---\n\n%s", string(yamlBytes), post.Content)
 
-	postPath := filepath.Join(postsDir, post.FileName+".md")
-
-	if !isUpdate {
-		if _, err := os.Stat(postPath); err == nil {
-			return fmt.Errorf("post file already exists: %s", post.FileName)
+	if renaming {
+		if err := writeFileAtomic(postPath, []byte(mdContent), 0644, os.Link); err != nil {
+			return fmt.Errorf("create renamed post: %w", err)
 		}
-	}
-
-	// Write file atomically to prevent data loss
-	if err := WriteFileAtomic(postPath, []byte(mdContent), 0644); err != nil {
+		DefaultWriteGate.MarkSelfWrite(oldPath)
+		if err := os.Remove(oldPath); err != nil {
+			if rollback := os.Remove(postPath); rollback != nil {
+				committed = true
+				r.loaded = false
+				return errors.Join(err, fmt.Errorf("rollback renamed post: %w", rollback))
+			}
+			return fmt.Errorf("remove original post: %w", err)
+		}
+	} else if err := WriteFileAtomic(postPath, []byte(mdContent), 0644); err != nil {
 		return fmt.Errorf("failed to write post file: %w", err)
 	}
-
-	// 改名场景：必须在新文件写入成功之后再删除旧文件。
-	// 若先删旧文件、后写新文件而写入失败，旧文件已丢、新文件未建，文章会彻底丢失。
-	if isUpdate && post.DeleteFileName != "" && post.DeleteFileName != post.FileName {
-		oldPath := filepath.Join(postsDir, post.DeleteFileName+".md")
-		// 标记为 self-write：rename 场景下 fsnotify 会看到 oldPath REMOVE 事件，
-		// 让 watcher 跳过这次自激，避免"改文件名保存 → 两次渲染"。
-		DefaultWriteGate.MarkSelfWrite(oldPath)
-		_ = os.Remove(oldPath)
-	}
-
-	// Update Cache
-	// If update, finding existing and replacing. If deleteFileName changed, we might have issues if we don't know the original index well or if ID isn't unique.
-	// But `post.DeleteFileName` helps us find the old one if renamed.
-	// If not renamed, `post.FileName` is the key.
-
-	// Strategy: Filter out old (by filename or deleteFileName), then append new, then sort.
+	committed = true
+	// 改名指令只对本次写入有效，不能随缓存返回给下一次编辑。
+	post.DeleteFileName = ""
+	post.UpdatedAt = updatedAt
 	newCache := make([]domain.Post, 0, len(r.cache)+1)
-	targetFileName := post.FileName
-	if isUpdate && post.DeleteFileName != "" {
-		targetFileName = post.DeleteFileName
-	}
-
-	// Remove existing if any
 	for _, p := range r.cache {
-		// If isUpdate, strictly remove the one we are updating.
-		// If Create, check collision? (already checked file existence)
-		if isUpdate {
-			if p.FileName == targetFileName {
-				continue
-			}
+		if p.FileName != post.FileName && (!renaming || p.FileName != source) {
+			newCache = append(newCache, p)
 		}
-		// If we are creating, we assume it's new, but safeguard:
-		if !isUpdate && p.FileName == post.FileName {
-			continue // Should not happen if file check passed, but just in case
-		}
-		newCache = append(newCache, p)
 	}
-
 	newCache = append(newCache, *post)
 
 	// Sort: 置顶优先，再按 CreatedAt 降序

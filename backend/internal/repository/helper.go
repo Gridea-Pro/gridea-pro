@@ -49,6 +49,11 @@ func SaveJSONFileIdempotent(path string, v interface{}) error {
 
 // WriteFileAtomic writes data to a file atomically by writing to a temp file and renaming.
 func WriteFileAtomic(filename string, data []byte, perm os.FileMode) error {
+	return writeFileAtomic(filename, data, perm, os.Rename)
+}
+
+// 改名时以硬链接发布已同步的临时文件，目标即使在校验后被其他进程创建也不会被覆盖。
+func writeFileAtomic(filename string, data []byte, perm os.FileMode, publish func(string, string) error) error {
 	dir := filepath.Dir(filename)
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err
@@ -82,8 +87,7 @@ func WriteFileAtomic(filename string, data []byte, perm os.FileMode) error {
 	// 外部编辑器（不走本函数）的改动不会触发 WriteGate，watcher 仍会照常响应。
 	DefaultWriteGate.MarkSelfWrite(filename)
 
-	// Atomic rename
-	return os.Rename(tmpName, filename)
+	return publish(tmpName, filename)
 }
 
 func CopyFile(src, dst string) error {
@@ -154,8 +158,6 @@ func cleanAbsPath(path string) string {
 }
 
 // pathInsideDir 判断 path 是否严格位于 dir 目录内部（排除 dir 自身及父目录）。
-// 用于 CopyFile 后将已复制到 postImageDir 内的源文件安全删除：
-// 仅当源文件已在目标目录内时才删除，防御路径穿越。
 func pathInsideDir(path, dir string) bool {
 	pathAbs := cleanAbsPath(path)
 	dirAbs := cleanAbsPath(dir)
