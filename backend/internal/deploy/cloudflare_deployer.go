@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"gridea-pro/backend/internal/agentsearch"
 	"gridea-pro/backend/internal/domain"
 
 	"golang.org/x/sync/errgroup"
@@ -29,7 +30,7 @@ import (
 // 发布流程（官方 Direct Upload 接口）：
 //  1. 提交全站清单（路径 → 内容哈希），Cloudflare 返回还缺哪些内容；
 //  2. 只上传缺的内容，最后一批返回完成令牌；
-//  3. 用完成令牌发布一个只有静态资源、没有脚本的 Worker；
+//  3. 用完成令牌发布 Worker，启用 Agent 搜索时附带脚本；
 //  4. 打开 workers.dev 默认网址；配置了自定义域名时一并绑定。
 const cloudflareAPIBase = "https://api.cloudflare.com/client/v4"
 
@@ -278,6 +279,10 @@ func (p *CloudflareProvider) Deploy(ctx context.Context, outputDir string, setti
 		return errors.New("没有可发布的文件，请先生成站点")
 	}
 
+	files, search, err := splitSearch(files)
+	if err != nil {
+		return err
+	}
 	logger(fmt.Sprintf("正在计算 %d 个文件的哈希值...", len(files)))
 	assets := make([]cloudflareAsset, 0, len(files))
 	manifest := make(map[string]map[string]any, len(files))
@@ -327,13 +332,13 @@ func (p *CloudflareProvider) Deploy(ctx context.Context, outputDir string, setti
 		return errors.New("没有收到 Cloudflare 的上传完成凭证，请重试")
 	}
 
-	// 3. 发布只含静态资源的 Worker
+	// 3. 发布静态资源和可选的检索函数
 	logger("正在发布新版本...")
 	assetConfig := map[string]any{"html_handling": "auto-trailing-slash"}
 	if hasSiteFile(files, "404.html") {
 		assetConfig["not_found_handling"] = "404-page"
 	}
-	if err := p.putWorker(ctx, accountID, cfg, completionJWT, assetConfig); err != nil {
+	if err := p.putWorker(ctx, accountID, cfg, completionJWT, assetConfig, search != nil); err != nil {
 		return fmt.Errorf("发布失败: %w", err)
 	}
 
@@ -449,15 +454,21 @@ func (p *CloudflareProvider) uploadBucket(ctx context.Context, accountID, upload
 	return res.JWT, nil
 }
 
-// putWorker 发布只含静态资源的 Worker（没有脚本模块）。
-func (p *CloudflareProvider) putWorker(ctx context.Context, accountID string, cfg cloudflareConfig, completionJWT string, assetConfig map[string]any) error {
-	metadata, err := json.Marshal(map[string]any{
+// putWorker 默认只发布静态资源，存在搜索函数时才启用 ASSETS 绑定。
+func (p *CloudflareProvider) putWorker(ctx context.Context, accountID string, cfg cloudflareConfig, completionJWT string, assetConfig map[string]any, search bool) error {
+	meta := map[string]any{
 		"compatibility_date": cloudflareCompatibilityDate,
 		"assets": map[string]any{
 			"jwt":    completionJWT,
 			"config": assetConfig,
 		},
-	})
+	}
+	if search {
+		assetConfig["run_worker_first"] = agentsearch.WorkerRoutes()
+		meta["main_module"] = "worker.js"
+		meta["bindings"] = []map[string]string{{"name": "ASSETS", "type": "assets"}}
+	}
+	metadata, err := json.Marshal(meta)
 	if err != nil {
 		return err
 	}
@@ -472,6 +483,17 @@ func (p *CloudflareProvider) putWorker(ctx context.Context, accountID string, cf
 	}
 	if _, err := part.Write(metadata); err != nil {
 		return err
+	}
+	if search {
+		hdr.Set("Content-Disposition", `form-data; name="worker.js"; filename="worker.js"`)
+		hdr.Set("Content-Type", "application/javascript+module")
+		script, err := mw.CreatePart(hdr)
+		if err != nil {
+			return err
+		}
+		if _, err = io.WriteString(script, agentsearch.Worker()); err != nil {
+			return err
+		}
 	}
 	if err := mw.Close(); err != nil {
 		return err

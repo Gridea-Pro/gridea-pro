@@ -399,7 +399,7 @@
       "llmsTxtOptional": "省略可能なカテゴリ",
       "llmsTxtOptionalDesc": "チェックしたカテゴリは llms.txt 末尾の「Optional」に入り、AI のコンテキストが限られる場合は省略されます",
       "agentSearchEnabled": "Agent 検索エンドポイントを生成",
-      "agentSearchEnabledDesc": "レンダリングのたびに /.well-known/search エンドポイント（Cloudflare Search for Agents と同じ形式）と静的索引 search-index.json を生成し、全ページに agent:* 発見 meta を注入します。エンドポイントは Cloudflare Pages Function で、Cloudflare Pages へデプロイすると有効になります。他の静的ホスティングでは索引ファイルのみ読めます",
+      "agentSearchEnabledDesc": "search-index.json を生成し、/.well-known/search をページで案内します。独自ドメインで Cloudflare Pages、Cloudflare Workers または EdgeOne の関数が動作する場合のみ有効にしてください。GitHub Pages 単体では検索を実行できません。",
       "llmsTxtOptionalEmpty": "カテゴリがありません",
       "customHeadCode": "カスタム <head> コード",
       "customHeadCodePlaceholder": "</head> の前に挿入されるカスタム HTML",

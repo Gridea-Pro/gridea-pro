@@ -384,7 +384,7 @@
       "llmsTxtOptional": "可跳过的分类",
       "llmsTxtOptionalDesc": "勾选的分类会放进 llms.txt 末尾的「Optional」段：AI 上下文有限时可以先跳过，适合与站点主题关系不大的内容",
       "agentSearchEnabled": "生成 Agent 搜索端点",
-      "agentSearchEnabledDesc": "渲染时生成 /.well-known/search 检索端点（形状对齐 Cloudflare Search for Agents）与静态索引 search-index.json，并在每页注入 agent:* 发现 meta。端点是 Cloudflare Pages Function，部署到 Cloudflare Pages 后生效；其他静态托管下只有索引文件可读",
+      "agentSearchEnabledDesc": "生成 search-index.json，并在页面声明 /.well-known/search。仅在站点域名已接入 Cloudflare Pages Functions、Cloudflare Workers 或 EdgeOne 边缘函数时开启。GitHub Pages 单独托管时无法执行搜索。",
       "llmsTxtOptionalEmpty": "还没有分类",
       "customHeadCode": "自定义 head 代码",
       "customHeadCodePlaceholder": "在 </head> 前注入的自定义 HTML",

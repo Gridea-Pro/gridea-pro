@@ -399,7 +399,7 @@
       "llmsTxtOptional": "Categorias opcionais",
       "llmsTxtOptionalDesc": "As categorias marcadas vão para a seção \"Optional\" no fim do llms.txt, que a IA pode pular quando tem pouco contexto",
       "agentSearchEnabled": "Gerar endpoint de busca para agentes",
-      "agentSearchEnabledDesc": "Gera a cada renderização um endpoint /.well-known/search (no formato do Cloudflare Search for Agents), um search-index.json estático e meta tags agent:* em todas as páginas. O endpoint é uma Cloudflare Pages Function e funciona após o deploy no Cloudflare Pages; em outras hospedagens estáticas, apenas o índice é legível",
+      "agentSearchEnabledDesc": "Gera search-index.json e anuncia /.well-known/search. Ative apenas se o domínio executar funções no Cloudflare Pages, Cloudflare Workers ou EdgeOne. O GitHub Pages sozinho não executa a busca.",
       "llmsTxtOptionalEmpty": "Nenhuma categoria ainda",
       "customHeadCode": "Código <head> personalizado",
       "customHeadCodePlaceholder": "HTML personalizado inserido antes de </head>",

@@ -314,6 +314,13 @@ func (p *EdgeOneProvider) Deploy(ctx context.Context, outputDir string, setting 
 	if err != nil {
 		return err
 	}
+	files, err := edgeOneSiteFiles(outputDir)
+	if err != nil {
+		return fmt.Errorf("扫描文件失败: %w", err)
+	}
+	if len(files) == 0 {
+		return errors.New("没有可发布的文件，请先生成站点")
+	}
 	base, err := p.resolveBase(ctx, cfg.token)
 	if err != nil {
 		return err
@@ -325,13 +332,6 @@ func (p *EdgeOneProvider) Deploy(ctx context.Context, outputDir string, setting 
 		return err
 	}
 
-	files, err := collectSiteFiles(outputDir)
-	if err != nil {
-		return fmt.Errorf("扫描文件失败: %w", err)
-	}
-	if len(files) == 0 {
-		return errors.New("没有可发布的文件，请先生成站点")
-	}
 	logger(fmt.Sprintf("正在打包 %d 个文件...", len(files)))
 	zipPath, zipSize, err := writeSiteZip(ctx, files, "", zipNamesRawUTF8)
 	if err != nil {
