@@ -8,3 +8,15 @@ import { DEFAULT_POST_PATH } from './constants'
 export function postUrl(base: string, postPath: string | undefined, fileName: string): string {
   return urlJoin(base || '/', postPath ?? DEFAULT_POST_PATH, fileName, '/')
 }
+
+// 允许同站相对路径和省略末尾斜线的旧链接。外部网址不能只按路径匹配本站文章。
+export function findPostByLink<T extends { link: string }>(posts: T[], link?: string): T | undefined {
+  if (!link) return
+  const normalize = (url: string) => url.replace(/\/$/, '')
+  const key = normalize(link)
+  const relative = link.startsWith('/') && !link.startsWith('//')
+  return posts.find((post) => {
+    const url = relative ? post.link.replace(/^https?:\/\/[^/]+/i, '') : post.link
+    return normalize(url) === key
+  })
+}
