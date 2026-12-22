@@ -1,11 +1,13 @@
 <template>
   <p v-if="loadFailed" role="alert" class="text-sm text-destructive">{{ t('settings.loadFailedNoSave') }}</p>
-  <div v-else-if="ready" class="pb-24 pt-4" :class="section === 'seo' ? 'pl-32' : 'max-w-2xl mx-auto'">
+  <div v-else-if="ready" class="pb-24 pt-4 pl-32">
     <div class="flex flex-col md:flex-row gap-8">
       <!-- Sidebar -->
-      <aside v-if="section === 'seo'" class="w-full md:w-48 flex-shrink-0 md:border-r md:border-border md:pr-6">
+      <aside class="w-full md:w-48 flex-shrink-0 md:border-r md:border-border md:pr-6">
         <nav class="space-y-1 sticky top-0">
-          <button v-for="g in groups" :key="g.key" :class="[
+          <button
+            v-for="g in groups" :key="g.key" :aria-current="activeGroup === g.key ? 'true' : undefined"
+            :class="[
             'w-full h-12 text-left px-3 py-2 text-sm rounded-md transition-colors',
             activeGroup === g.key
               ? 'text-primary bg-primary/10 font-medium cursor-pointer'
@@ -19,8 +21,7 @@
       <!-- Right Content -->
       <div class="flex-1 min-w-0">
         <div class="space-y-6 max-w-2xl">
-          <div v-for="field in activeFields" :key="field.name" class="space-y-2"
-            :class="{ 'border-t border-border pt-6': field.name === 'agentSearchEnabled' }">
+          <div v-for="field in activeFields" :key="field.name" class="space-y-2">
             <div v-if="editor.conflicts.has(field.name)" role="alert" data-search-conflict class="space-y-2 rounded-md border p-3 text-sm">
               <p class="font-medium">{{ field.label }}</p>
               <p>{{ t('settings.searchConflict') }}</p>
@@ -46,6 +47,7 @@
                 <Input
                   v-model="form[field.name]" :placeholder="field.placeholder" :aria-label="field.label"
                   :type="field.name === 'agentSearchUrl' ? 'url' : 'text'"
+                  :data-search-endpoint="field.name === 'agentSearchUrl' ? '' : undefined"
                   :aria-invalid="field.name === 'agentSearchUrl' && invalidUrl"
                   @update:model-value="invalidUrl = false" />
               </div>
@@ -158,7 +160,10 @@ interface FieldDef {
   rows?: number
 }
 
-const groups = computed(() => [
+const groups = computed(() => props.section === 'geo' ? [
+  { key: 'llms', label: t('settings.geo.groupLlms') },
+  { key: 'agent', label: t('settings.geo.groupAgent') },
+] : [
   { key: 'basic', label: t('settings.seo.groupBasic') },
   { key: 'social', label: t('settings.seo.groupSocial') },
   { key: 'jsonld', label: t('settings.seo.groupJsonLd') },
@@ -169,16 +174,16 @@ const groups = computed(() => [
 ])
 
 const fields = computed<FieldDef[]>(() => props.section === 'geo' ? [
-  { group: 'geo', name: 'llmsTxtEnabled', type: 'switch',
+  { group: 'llms', name: 'llmsTxtEnabled', type: 'switch',
     label: t('settings.geo.llmsTxtEnabled'), desc: t('settings.geo.llmsTxtEnabledDesc') },
-  { group: 'geo', name: 'llmsTxtExtra', type: 'textarea', rows: 8,
+  { group: 'llms', name: 'llmsTxtExtra', type: 'textarea', rows: 8,
     label: t('settings.geo.llmsTxtExtra'), placeholder: t('settings.geo.llmsTxtExtraPlaceholder'),
     desc: t('settings.geo.llmsTxtExtraDesc') },
-  { group: 'geo', name: 'llmsTxtOptionalCategories', type: 'category-multi',
+  { group: 'llms', name: 'llmsTxtOptionalCategories', type: 'category-multi',
     label: t('settings.geo.llmsTxtOptional'), desc: t('settings.geo.llmsTxtOptionalDesc') },
-  { group: 'geo', name: 'agentSearchEnabled', type: 'switch',
+  { group: 'agent', name: 'agentSearchEnabled', type: 'switch',
     label: t('settings.geo.agentSearchEnabled'), desc: t('settings.geo.agentSearchEnabledDesc') },
-  { group: 'geo', name: 'agentSearchUrl', type: 'input',
+  { group: 'agent', name: 'agentSearchUrl', type: 'input',
     label: t('settings.geo.agentSearchUrl'), placeholder: 'https://agent.example.com/.well-known/search',
     desc: t('settings.geo.agentSearchUrlDesc') },
 ] : [
@@ -262,10 +267,8 @@ const fields = computed<FieldDef[]>(() => props.section === 'geo' ? [
     desc: t('settings.seo.customBodyEndCodeDesc') },
 ])
 
-const activeGroup = ref('basic')
-const activeFields = computed(() => props.section === 'geo'
-  ? fields.value
-  : fields.value.filter(f => f.group === activeGroup.value))
+const activeGroup = ref(groups.value[0].key)
+const activeFields = computed(() => fields.value.filter(f => f.group === activeGroup.value))
 
 const conflictValue = (name: string) => {
   const value = props.editor.conflicts.get(name)
@@ -303,8 +306,12 @@ const submit = async () => {
       }
     }
   } catch (e) {
-    if (String(e).includes('agentSearchUrl')) {
+    if (props.section === 'geo' && String(e).includes('agentSearchUrl')) {
+      // 两组一起保存，地址错误时要把用户带回对应的输入框。
+      activeGroup.value = 'agent'
       invalidUrl.value = true
+      await nextTick()
+      document.querySelector<HTMLInputElement>('[data-search-endpoint]')?.focus()
       toast.error(t('settings.geo.agentSearchUrlDesc'))
       return
     }

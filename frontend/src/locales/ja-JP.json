@@ -406,6 +406,8 @@
     },
     "geo": {
       "title": "GEO",
+      "groupLlms": "AI 向けコンテンツ案内",
+      "groupAgent": "エージェント検索",
       "llmsTxtEnabled": "llms.txt を生成",
       "llmsTxtEnabledDesc": "レンダリングのたびに AI 向けのサイト案内（llms.txt）を自動生成します。記事はカテゴリ別に要約付きで並びます。static フォルダに自作の llms.txt がある場合はそちらを使用します",
       "llmsTxtExtra": "llms.txt の補足",

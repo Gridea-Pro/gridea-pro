@@ -406,6 +406,8 @@
     },
     "geo": {
       "title": "GEO",
+      "groupLlms": "AI 콘텐츠 안내",
+      "groupAgent": "에이전트 검색",
       "llmsTxtEnabled": "llms.txt 생성",
       "llmsTxtEnabledDesc": "렌더링할 때마다 AI용 사이트 안내(llms.txt)를 자동 생성합니다. 글은 카테고리별로 요약과 함께 정리됩니다. static 폴더에 직접 작성한 llms.txt가 있으면 그 파일을 사용합니다",
       "llmsTxtExtra": "llms.txt 추가 설명",

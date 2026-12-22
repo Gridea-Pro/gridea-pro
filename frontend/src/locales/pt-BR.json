@@ -406,6 +406,8 @@
     },
     "geo": {
       "title": "GEO",
+      "groupLlms": "Guia para IA",
+      "groupAgent": "Busca para agentes",
       "llmsTxtEnabled": "Gerar llms.txt",
       "llmsTxtEnabledDesc": "Gera a cada renderização um mapa do site legível por IA (llms.txt), com posts agrupados por categoria e resumidos. Se você colocar seu próprio llms.txt na pasta static, o seu é usado",
       "llmsTxtExtra": "Notas extras do llms.txt",

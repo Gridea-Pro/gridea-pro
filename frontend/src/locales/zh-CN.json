@@ -391,6 +391,8 @@
     },
     "geo": {
       "title": "GEO",
+      "groupLlms": "AI 内容导航",
+      "groupAgent": "Agent 搜索",
       "llmsTxtEnabled": "生成 llms.txt",
       "llmsTxtEnabledDesc": "每次渲染自动生成给 AI 读的站点导航（llms.txt），文章按分类分组、附带摘要。站点 static 目录里放了自己写的 llms.txt 时，以你的文件为准",
       "llmsTxtExtra": "llms.txt 补充说明",

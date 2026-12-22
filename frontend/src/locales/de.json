@@ -406,6 +406,8 @@
     },
     "geo": {
       "title": "GEO",
+      "groupLlms": "KI-Inhaltsübersicht",
+      "groupAgent": "Agentensuche",
       "llmsTxtEnabled": "llms.txt erzeugen",
       "llmsTxtEnabledDesc": "Erzeugt bei jedem Rendern eine KI-lesbare Seitenübersicht (llms.txt), Beiträge nach Kategorien gruppiert und mit Zusammenfassung. Liegt eine eigene llms.txt im static-Ordner, wird diese verwendet",
       "llmsTxtExtra": "Zusätzliche Hinweise für llms.txt",

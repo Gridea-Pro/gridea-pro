@@ -406,6 +406,8 @@
     },
     "geo": {
       "title": "GEO",
+      "groupLlms": "AI 內容導覽",
+      "groupAgent": "Agent 搜尋",
       "llmsTxtEnabled": "產生 llms.txt",
       "llmsTxtEnabledDesc": "每次渲染自動產生給 AI 讀的網站導覽（llms.txt），文章依分類分組並附摘要。網站 static 目錄中放了自己撰寫的 llms.txt 時，以你的檔案為準",
       "llmsTxtExtra": "llms.txt 補充說明",

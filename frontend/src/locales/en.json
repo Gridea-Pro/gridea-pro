@@ -391,6 +391,8 @@
     },
     "geo": {
       "title": "GEO",
+      "groupLlms": "AI content guide",
+      "groupAgent": "Agent search",
       "llmsTxtEnabled": "Generate llms.txt",
       "llmsTxtEnabledDesc": "Generate an AI-readable site map (llms.txt) on every render, with posts grouped by category and summarized. If you put your own llms.txt in the site's static folder, yours is used instead",
       "llmsTxtExtra": "llms.txt extra notes",

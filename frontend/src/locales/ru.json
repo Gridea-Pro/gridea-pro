@@ -406,6 +406,8 @@
     },
     "geo": {
       "title": "GEO",
+      "groupLlms": "Навигация для ИИ",
+      "groupAgent": "Поиск для агентов",
       "llmsTxtEnabled": "Создавать llms.txt",
       "llmsTxtEnabledDesc": "При каждой сборке создаёт карту сайта для ИИ (llms.txt): записи сгруппированы по категориям и снабжены описаниями. Если в папке static лежит ваш собственный llms.txt, используется он",
       "llmsTxtExtra": "Дополнение к llms.txt",
