@@ -110,22 +110,22 @@ type settingsSection struct {
 	load func(ctx context.Context) (interface{}, error)
 	// save 把合并后的 JSON 解析成该页的结构再保存，未知字段会被丢弃
 	save func(ctx context.Context, data []byte) error
+	// 多个进程共享的设置只写本次显式修改的字段。
+	patch func(context.Context, map[string]any, map[string]any) error
 }
 
 const maskedValue = "***"
 
 func settingsSections(svc *Services) map[string]settingsSection {
+	patchSearch := func(ctx context.Context, before, changes map[string]any) error {
+		_, err := svc.SeoSetting.PatchSeoSetting(ctx, before, changes)
+		return err
+	}
 	return map[string]settingsSection{
 		"seo": {
-			desc: "SEO: home title, meta description, Open Graph, JSON-LD, search console verification codes, analytics, sitemap/robots, custom head/body code. Includes GEO fields for compatibility; use geo for llms.txt and Agent search",
-			load: func(ctx context.Context) (interface{}, error) { return svc.SeoSetting.GetSeoSetting(ctx) },
-			save: func(ctx context.Context, data []byte) error {
-				var v domain.SeoSetting
-				if err := json.Unmarshal(data, &v); err != nil {
-					return err
-				}
-				return svc.SeoSetting.SaveSeoSetting(ctx, v)
-			},
+			desc:  "SEO: home title, meta description, Open Graph, JSON-LD, search console verification codes, analytics, sitemap/robots, custom head/body code. Includes GEO fields for compatibility; use geo for llms.txt and Agent search",
+			load:  func(ctx context.Context) (interface{}, error) { return svc.SeoSetting.GetSeoSetting(ctx) },
+			patch: patchSearch,
 		},
 		"geo": {
 			desc: "GEO: llmsTxtEnabled, llmsTxtExtra, llmsTxtOptionalCategories, agentSearchEnabled, agentSearchUrl. Use a full public HTTPS endpoint with a path and no credentials, query or fragment. Empty uses the site /.well-known/search. The generator adds ?q={query}. The service must already be deployed.",
@@ -140,17 +140,7 @@ func settingsSections(svc *Services) map[string]settingsSection {
 					"agentSearchEnabled":        v.AgentSearchEnabled, "agentSearchUrl": v.AgentSearchURL,
 				}, nil
 			},
-			save: func(ctx context.Context, data []byte) error {
-				// GEO 只提供五个字段，回填到现有站点设置，保留 SEO 与自定义代码。
-				v, err := svc.SeoSetting.GetSeoSetting(ctx)
-				if err != nil {
-					return err
-				}
-				if err := json.Unmarshal(data, &v); err != nil {
-					return err
-				}
-				return svc.SeoSetting.SaveSeoSetting(ctx, v)
-			},
+			patch: patchSearch,
 		},
 		"cdn": {
 			desc: "CDN for site media (GitHub + jsDelivr)",
@@ -287,12 +277,22 @@ func updateSettingsSectionHandler(sections map[string]settingsSection) server.To
 		if unknown := unknownKeys(current, patch); len(unknown) > 0 {
 			return mcp.NewToolResultError(fmt.Sprintf("Unknown %s fields: %s. Call get_settings_section to see the fields.", name, strings.Join(unknown, ", "))), nil
 		}
-		mergePatch(current, patch)
-		data, err := json.Marshal(current)
-		if err != nil {
-			return mcp.NewToolResultError(err.Error()), nil
+		if sec.patch != nil {
+			for key, value := range patch {
+				if isSecretKey(key) && value == maskedValue {
+					delete(patch, key)
+				}
+			}
+			err = sec.patch(ctx, current, patch)
+		} else {
+			mergePatch(current, patch)
+			data, marshalErr := json.Marshal(current)
+			if marshalErr != nil {
+				return mcp.NewToolResultError(marshalErr.Error()), nil
+			}
+			err = sec.save(ctx, data)
 		}
-		if err := sec.save(ctx, data); err != nil {
+		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to save %s settings: %v", name, err)), nil
 		}
 		return mcp.NewToolResultText(fmt.Sprintf("%s settings updated: %s", name, strings.Join(sortedKeys(patch), ", "))), nil

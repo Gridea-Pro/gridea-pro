@@ -612,6 +612,9 @@
       "displayLanguage": "顯示語言",
       "version": "版本"
     },
+    "searchConflict": "此項已在其他地方變更。請核對最新值後再儲存。",
+    "useLatest": "使用最新值",
+    "keepDraft": "保留草稿",
     "loadFailedNoSave": "設定載入失敗，請勿儲存，以免以空值覆蓋磁碟上的設定"
   },
   "comment": {

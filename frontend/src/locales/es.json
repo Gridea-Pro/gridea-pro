@@ -612,6 +612,9 @@
       "displayLanguage": "Idioma de visualización",
       "version": "Versión"
     },
+    "searchConflict": "Este ajuste cambió en otro lugar. Revisa el valor actual antes de guardar.",
+    "useLatest": "Usar valor actual",
+    "keepDraft": "Conservar borrador",
     "loadFailedNoSave": "No se pudieron cargar los ajustes. No guarde o podría sobrescribir su configuración."
   },
   "comment": {

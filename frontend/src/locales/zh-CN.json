@@ -613,6 +613,9 @@
       "displayLanguage": "显示语言",
       "version": "版本"
     },
+    "searchConflict": "此项已在其他位置修改。请核对最新值后再保存。",
+    "useLatest": "使用最新值",
+    "keepDraft": "保留草稿",
     "loadFailedNoSave": "设置加载失败，请勿保存，以免用空值覆盖磁盘上的配置"
   },
   "comment": {

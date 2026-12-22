@@ -612,6 +612,9 @@
       "displayLanguage": "Anzeigesprache",
       "version": "Version"
     },
+    "searchConflict": "Diese Einstellung wurde an anderer Stelle geändert. Prüfe den aktuellen Wert vor dem Speichern.",
+    "useLatest": "Aktuellen Wert übernehmen",
+    "keepDraft": "Entwurf behalten",
     "loadFailedNoSave": "Einstellungen konnten nicht geladen werden. Nicht speichern, sonst wird die Konfiguration überschrieben."
   },
   "comment": {

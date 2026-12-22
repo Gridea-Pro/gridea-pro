@@ -612,6 +612,9 @@
       "displayLanguage": "Langue d'affichage",
       "version": "Version"
     },
+    "searchConflict": "Ce réglage a été modifié ailleurs. Vérifiez la valeur actuelle avant de sauvegarder.",
+    "useLatest": "Utiliser la valeur actuelle",
+    "keepDraft": "Garder le brouillon",
     "loadFailedNoSave": "Échec du chargement des paramètres. Ne sauvegardez pas, au risque d'écraser votre configuration."
   },
   "comment": {

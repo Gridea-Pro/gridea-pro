@@ -14,6 +14,7 @@ require (
 	github.com/gen2brain/webp v0.5.5
 	github.com/go-git/go-git/v5 v5.19.4
 	github.com/godbus/dbus/v5 v5.2.4
+	github.com/gofrs/flock v0.13.0
 	github.com/gosimple/slug v1.15.0
 	github.com/jlaffaye/ftp v0.2.4
 	github.com/mark3labs/mcp-go v1.7.0

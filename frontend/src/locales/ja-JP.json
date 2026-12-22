@@ -612,6 +612,9 @@
       "displayLanguage": "表示言語",
       "version": "バージョン"
     },
+    "searchConflict": "この設定は別の場所で変更されました。最新の値を確認してから保存してください。",
+    "useLatest": "最新の値を使用",
+    "keepDraft": "下書きを保持",
     "loadFailedNoSave": "設定の読み込みに失敗しました。保存すると設定が空値で上書きされる可能性があります。"
   },
   "comment": {

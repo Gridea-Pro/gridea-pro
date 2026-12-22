@@ -612,6 +612,9 @@
       "displayLanguage": "Idioma de Exibição",
       "version": "Versão"
     },
+    "searchConflict": "Esta configuração foi alterada em outro lugar. Confira o valor atual antes de salvar.",
+    "useLatest": "Usar valor atual",
+    "keepDraft": "Manter rascunho",
     "loadFailedNoSave": "Falha ao carregar as configurações. Não salve para não sobrescrever sua configuração."
   },
   "comment": {

@@ -67,7 +67,7 @@ import ImageHostingSetting from './components/ImageHostingSetting.vue'
 const { t } = useI18n()
 
 const siteStore = useSiteStore()
-const createEditor = () => useSearchEditor(GetSeoSetting, SaveSeoSettingFromFrontend)
+const createEditor = () => useSearchEditor(siteStore.appDir, GetSeoSetting, SaveSeoSettingFromFrontend)
 const searchEditor = shallowRef(createEditor())
 // 设置页会被 keep-alive 保留，切站时不能复用上一个站点的草稿。
 watch(() => siteStore.appDir, () => { searchEditor.value = createEditor() })

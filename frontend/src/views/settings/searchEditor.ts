@@ -1,40 +1,82 @@
 import { reactive, ref } from 'vue'
 
-// 两个标签页共用一份站点配置。草稿的生命周期随设置页，切换标签时不丢失。
-export function useSearchEditor<T extends object>(read: () => Promise<T>, write: (settings: T) => Promise<void>) {
+type Values = Record<string, unknown>
+
+// 绑定创建时的站点。切站后旧请求即便迟到，也不能改用新站点的目录。
+export function useSearchEditor<T extends object>(
+  site: string,
+  read: (site: string) => Promise<T>,
+  write: (site: string, original: Values, changes: Values) => Promise<T>,
+) {
   const form = reactive<Record<string, any>>({})
   const ready = ref(false)
   const saving = ref(false)
   const baseline = new Map<string, string>()
+  const conflicts = reactive(new Map<string, unknown>())
   let loading: Promise<void> | undefined
+
+  function accept(name: string, value: unknown) {
+    baseline.set(name, JSON.stringify(value))
+    form[name] = value
+  }
 
   function load() {
     if (ready.value) return
-    loading ??= read().then((settings) => {
+    loading ??= read(site).then(settings => {
       if (!settings) throw new Error('Missing search settings')
-      Object.assign(form, settings)
-      for (const [name, value] of Object.entries(settings)) baseline.set(name, JSON.stringify(value))
+      for (const [name, value] of Object.entries(settings)) accept(name, value)
       ready.value = true
     }).finally(() => { loading = undefined })
     return loading
   }
 
+  function resolve(name: string, keepDraft: boolean) {
+    if (!conflicts.has(name)) return
+    const latest = conflicts.get(name)
+    if (keepDraft) baseline.set(name, JSON.stringify(latest))
+    else accept(name, latest)
+    conflicts.delete(name)
+  }
+
   async function save(names: (keyof T & string)[]) {
-    if (!ready.value || saving.value) return false
+    if (!ready.value || saving.value || names.some(name => conflicts.has(name))) return false
+    const changed = names.filter(name => JSON.stringify(form[name]) !== baseline.get(name))
+    if (!changed.length) return false
+    const original: Values = {}
+    const patch: Values = {}
+    for (const name of changed) {
+      original[name] = JSON.parse(baseline.get(name)!)
+      patch[name] = JSON.parse(JSON.stringify(form[name]))
+    }
     saving.value = true
     try {
-      // 后端接收整份配置。只把当前页的字段合入最新值，另一页的草稿不随本次保存提交。
-      const changed = names.filter(name => JSON.stringify(form[name]) !== baseline.get(name))
-      const patch = Object.fromEntries(changed.map(name => [name, form[name]]))
-      const current = await read()
-      if (!current) throw new Error('Missing search settings')
-      await write({ ...current, ...patch })
-      for (const name of changed) baseline.set(name, JSON.stringify(patch[name]))
+      const result = await write(site, original, patch)
+      for (const [name, value] of Object.entries(result)) {
+        // 请求发出后的输入和另一个标签的草稿都必须保留。
+        const current = JSON.stringify(form[name])
+        if (Object.prototype.hasOwnProperty.call(patch, name)) {
+          baseline.set(name, JSON.stringify(value))
+          if (current === JSON.stringify(patch[name])) form[name] = value
+        } else if (!conflicts.has(name) && current === baseline.get(name)) {
+          accept(name, value)
+        }
+      }
       return true
+    } catch (error) {
+      if (!String(error).includes('search settings conflict')) throw error
+      const latest = await read(site)
+      for (const name of changed) {
+        const value = latest[name]
+        if (JSON.stringify(value) === baseline.get(name)) continue
+        if (JSON.stringify(value) === JSON.stringify(form[name])) accept(name, value)
+        else conflicts.set(name, value)
+      }
+      if (!conflicts.size) throw error
+      return false
     } finally {
       saving.value = false
     }
   }
 
-  return { form, ready, saving, load, save }
+  return { form, ready, saving, load, save, conflicts, resolve }
 }

@@ -616,6 +616,9 @@
       "deleteSuccess": "Deleted successfully",
       "deleteFailed": "Failed to delete"
     },
+    "searchConflict": "This setting changed elsewhere. Review the latest value before saving.",
+    "useLatest": "Use latest value",
+    "keepDraft": "Keep draft",
     "loadFailedNoSave": "Failed to load settings. Do not save, or you may overwrite your config with empty values."
   },
   "comment": {

@@ -59,7 +59,8 @@ type SeoSetting struct {
 
 type SeoSettingRepository interface {
 	GetSeoSetting(ctx context.Context) (SeoSetting, error)
-	SaveSeoSetting(ctx context.Context, setting SeoSetting) error
+	SiteDir() string
+	PatchSeoSetting(ctx context.Context, original, patch map[string]any) (SeoSetting, error)
 }
 
 // DefaultSeoSetting 返回首次使用时的 SEO 默认值——开箱即用的"合理全开"。

@@ -21,6 +21,15 @@
         <div class="space-y-6 max-w-2xl">
           <div v-for="field in activeFields" :key="field.name" class="space-y-2"
             :class="{ 'border-t border-border pt-6': field.name === 'agentSearchEnabled' }">
+            <div v-if="editor.conflicts.has(field.name)" role="alert" data-search-conflict class="space-y-2 rounded-md border p-3 text-sm">
+              <p class="font-medium">{{ field.label }}</p>
+              <p>{{ t('settings.searchConflict') }}</p>
+              <p class="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2">{{ conflictValue(field.name) }}</p>
+              <div class="flex gap-2">
+                <Button size="sm" variant="outline" @click="editor.resolve(field.name, false)">{{ t('settings.useLatest') }}</Button>
+                <Button size="sm" variant="outline" @click="editor.resolve(field.name, true)">{{ t('settings.keepDraft') }}</Button>
+              </div>
+            </div>
             <!-- Switch -->
             <template v-if="field.type === 'switch'">
               <div class="flex justify-between items-center" :class="{ 'max-w-sm': section === 'seo' }">
@@ -115,7 +124,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { Upload } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from '@/helpers/toast'
@@ -258,6 +267,15 @@ const activeFields = computed(() => props.section === 'geo'
   ? fields.value
   : fields.value.filter(f => f.group === activeGroup.value))
 
+const conflictValue = (name: string) => {
+  const value = props.editor.conflicts.get(name)
+  if (typeof value === 'boolean') return t(value ? 'settings.network.enabled' : 'settings.network.disabled')
+  if (Array.isArray(value)) {
+    return value.map(slug => siteStore.site.categories.find(c => c.slug === slug)?.name ?? slug).join(', ') || '—'
+  }
+  return value || '—'
+}
+
 const invalidUrl = ref(false)
 const loadFailed = ref(false)
 
@@ -276,6 +294,13 @@ const submit = async () => {
     if (props.section === 'geo') form.agentSearchUrl = (form.agentSearchUrl ?? '').trim()
     if (await props.editor.save(fields.value.map(field => field.name))) {
       toast.success(t(`settings.${props.section}.saveSuccess`))
+    } else {
+      const conflict = fields.value.find(field => props.editor.conflicts.has(field.name))
+      if (conflict) {
+        activeGroup.value = conflict.group
+        await nextTick()
+        document.querySelector('[data-search-conflict]')?.scrollIntoView({ block: 'center' })
+      }
     }
   } catch (e) {
     if (String(e).includes('agentSearchUrl')) {
