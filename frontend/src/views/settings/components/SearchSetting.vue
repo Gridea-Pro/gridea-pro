@@ -1,8 +1,9 @@
 <template>
-  <div class="pb-24 pt-4 pl-32">
+  <p v-if="loadFailed" role="alert" class="text-sm text-destructive">{{ t('settings.loadFailedNoSave') }}</p>
+  <div v-else-if="ready" class="pb-24 pt-4" :class="section === 'seo' ? 'pl-32' : 'max-w-2xl mx-auto'">
     <div class="flex flex-col md:flex-row gap-8">
       <!-- Sidebar -->
-      <aside class="w-full md:w-48 flex-shrink-0 md:border-r md:border-border md:pr-6">
+      <aside v-if="section === 'seo'" class="w-full md:w-48 flex-shrink-0 md:border-r md:border-border md:pr-6">
         <nav class="space-y-1 sticky top-0">
           <button v-for="g in groups" :key="g.key" :class="[
             'w-full h-12 text-left px-3 py-2 text-sm rounded-md transition-colors',
@@ -18,10 +19,11 @@
       <!-- Right Content -->
       <div class="flex-1 min-w-0">
         <div class="space-y-6 max-w-2xl">
-          <div v-for="field in activeFields" :key="field.name" class="space-y-2">
+          <div v-for="field in activeFields" :key="field.name" class="space-y-2"
+            :class="{ 'border-t border-border pt-6': field.name === 'agentSearchEnabled' }">
             <!-- Switch -->
             <template v-if="field.type === 'switch'">
-              <div class="flex justify-between items-center max-w-sm">
+              <div class="flex justify-between items-center" :class="{ 'max-w-sm': section === 'seo' }">
                 <label class="text-sm font-medium text-foreground">{{ field.label }}</label>
                 <Switch :checked="!!form[field.name]" @update:checked="(v: boolean) => form[field.name] = v" size="sm" />
               </div>
@@ -40,7 +42,7 @@
             <!-- Textarea -->
             <template v-else-if="field.type === 'textarea'">
               <label class="block text-sm font-medium text-foreground">{{ field.label }}</label>
-              <div class="max-w-sm">
+              <div :class="{ 'max-w-sm': section === 'seo' }">
                 <Textarea v-model="form[field.name]" :placeholder="field.placeholder" :rows="field.rows || 4" />
               </div>
               <div v-if="field.desc" class="text-xs text-muted-foreground">{{ field.desc }}</div>
@@ -49,7 +51,7 @@
             <!-- 分类多选（按 slug 存） -->
             <template v-else-if="field.type === 'category-multi'">
               <label class="block text-sm font-medium text-foreground">{{ field.label }}</label>
-              <div v-if="siteStore.site.categories.length" class="flex flex-wrap gap-x-5 gap-y-2 max-w-sm">
+              <div v-if="siteStore.site.categories.length" class="flex flex-wrap gap-x-5 gap-y-2">
                 <label v-for="c in siteStore.site.categories" :key="c.id"
                   class="flex items-center gap-2 text-sm text-foreground cursor-pointer">
                   <Checkbox :checked="(form[field.name] || []).includes(c.slug)"
@@ -57,7 +59,7 @@
                   {{ c.name }}
                 </label>
               </div>
-              <div v-else class="text-xs text-muted-foreground">{{ t('settings.seo.llmsTxtOptionalEmpty') }}</div>
+              <div v-else class="text-xs text-muted-foreground">{{ t('settings.geo.llmsTxtOptionalEmpty') }}</div>
               <div v-if="field.desc" class="text-xs text-muted-foreground">{{ field.desc }}</div>
             </template>
 
@@ -94,7 +96,7 @@
           <div class="flex justify-end items-center w-full">
             <Button
               variant="default"
-              :disabled="loadFailed"
+              :disabled="saving"
               class="w-18 h-8 text-xs justify-center rounded-full bg-primary text-background hover:bg-primary/90 cursor-pointer"
               @click="submit">
               {{ t('common.save') }}
@@ -107,7 +109,7 @@
 </template>
 
 <script lang="ts" setup>
-import { reactive, ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { Upload } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from '@/helpers/toast'
@@ -117,18 +119,23 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
-import { GetSeoSetting, SaveSeoSettingFromFrontend } from '@/wailsjs/go/facade/SeoSettingFacade'
+import type { useSearchEditor } from '../searchEditor'
 import { UploadThemeCustomConfigImage } from '@/wailsjs/go/facade/ThemeFacade'
-import { domain } from '@/wailsjs/go/models'
+import type { domain } from '@/wailsjs/go/models'
 import { useSiteStore } from '@/stores/site'
 
+const props = defineProps<{
+  section: 'seo' | 'geo'
+  editor: ReturnType<typeof useSearchEditor<domain.SeoSetting>>
+}>()
+const { form, ready, saving } = props.editor
 const { t } = useI18n()
 const siteStore = useSiteStore()
 
 type FieldType = 'switch' | 'input' | 'textarea' | 'picture-upload' | 'category-multi'
 interface FieldDef {
   group: string
-  name: string
+  name: keyof domain.SeoSetting
   type: FieldType
   label: string
   placeholder?: string
@@ -146,7 +153,17 @@ const groups = computed(() => [
   { key: 'custom', label: t('settings.seo.groupCustom') },
 ])
 
-const fields = computed<FieldDef[]>(() => [
+const fields = computed<FieldDef[]>(() => props.section === 'geo' ? [
+  { group: 'geo', name: 'llmsTxtEnabled', type: 'switch',
+    label: t('settings.geo.llmsTxtEnabled'), desc: t('settings.geo.llmsTxtEnabledDesc') },
+  { group: 'geo', name: 'llmsTxtExtra', type: 'textarea', rows: 8,
+    label: t('settings.geo.llmsTxtExtra'), placeholder: t('settings.geo.llmsTxtExtraPlaceholder'),
+    desc: t('settings.geo.llmsTxtExtraDesc') },
+  { group: 'geo', name: 'llmsTxtOptionalCategories', type: 'category-multi',
+    label: t('settings.geo.llmsTxtOptional'), desc: t('settings.geo.llmsTxtOptionalDesc') },
+  { group: 'geo', name: 'agentSearchEnabled', type: 'switch',
+    label: t('settings.geo.agentSearchEnabled'), desc: t('settings.geo.agentSearchEnabledDesc') },
+] : [
   // —— 基础 SEO ——
   { group: 'basic', name: 'homeTitle', type: 'input',
     label: t('settings.seo.homeTitle'), placeholder: t('settings.seo.homeTitlePlaceholder'),
@@ -214,15 +231,6 @@ const fields = computed<FieldDef[]>(() => [
   { group: 'indexing', name: 'robotsCustom', type: 'textarea', rows: 6,
     label: t('settings.seo.robotsCustom'), placeholder: t('settings.seo.robotsCustomPlaceholder'),
     desc: t('settings.seo.robotsCustomDesc') },
-  { group: 'indexing', name: 'llmsTxtEnabled', type: 'switch',
-    label: t('settings.seo.llmsTxtEnabled'), desc: t('settings.seo.llmsTxtEnabledDesc') },
-  { group: 'indexing', name: 'llmsTxtExtra', type: 'textarea', rows: 8,
-    label: t('settings.seo.llmsTxtExtra'), placeholder: t('settings.seo.llmsTxtExtraPlaceholder'),
-    desc: t('settings.seo.llmsTxtExtraDesc') },
-  { group: 'indexing', name: 'llmsTxtOptionalCategories', type: 'category-multi',
-    label: t('settings.seo.llmsTxtOptional'), desc: t('settings.seo.llmsTxtOptionalDesc') },
-  { group: 'indexing', name: 'agentSearchEnabled', type: 'switch',
-    label: t('settings.seo.agentSearchEnabled'), desc: t('settings.seo.agentSearchEnabledDesc') },
 
   // —— 自定义代码 ——
   { group: 'custom', name: 'customHeadCode', type: 'textarea',
@@ -237,74 +245,30 @@ const fields = computed<FieldDef[]>(() => [
 ])
 
 const activeGroup = ref('basic')
-const activeFields = computed(() => fields.value.filter(f => f.group === activeGroup.value))
+const activeFields = computed(() => props.section === 'geo'
+  ? fields.value
+  : fields.value.filter(f => f.group === activeGroup.value))
 
-const form = reactive<Record<string, any>>({
-  homeTitle: '',
-  metaDescription: '',
-  metaKeywords: '',
-  enableCanonicalURL: false,
-  ogDefaultImage: '',
-  enableOpenGraph: false,
-  twitterSite: '',
-  twitterCreator: '',
-  enableJsonLD: false,
-  googleSearchConsoleCode: '',
-  bingVerificationCode: '',
-  baiduVerificationCode: '',
-  '360VerificationCode': '',
-  yandexVerificationCode: '',
-  googleAnalyticsId: '',
-  baiduAnalyticsId: '',
-  plausibleDomain: '',
-  umamiWebsiteId: '',
-  umamiScriptUrl: '',
-  cloudflareWebAnalyticsToken: '',
-  sitemapEnabled: false,
-  robotsEnabled: false,
-  robotsCustom: '',
-  llmsTxtEnabled: true,
-  llmsTxtExtra: '',
-  llmsTxtOptionalCategories: [] as string[],
-  agentSearchEnabled: false,
-  customHeadCode: '',
-  customBodyStartCode: '',
-  customBodyEndCode: '',
-})
-
-// 加载失败标志：后端读设置若因文件损坏/IO 失败而报错，表单会是空的。
-// 此时必须禁止保存——否则空表单一提交就把磁盘上损坏但可抢救的配置覆盖成空值。
 const loadFailed = ref(false)
 
 onMounted(async () => {
   try {
-    const setting = await GetSeoSetting() as Record<string, any>
-    if (setting) {
-      Object.keys(form).forEach((k) => {
-        if (setting[k] !== undefined && setting[k] !== null) {
-          form[k] = setting[k]
-        }
-      })
-    }
+    await props.editor.load()
   } catch (e) {
-    console.error('Failed to load SEO settings', e)
     loadFailed.value = true
+    console.error('Failed to load search settings', e)
     toast.error(t('settings.loadFailedNoSave'))
   }
 })
 
 const submit = async () => {
-  if (loadFailed.value) {
-    toast.error(t('settings.loadFailedNoSave'))
-    return
-  }
   try {
-    const settingDomain = new domain.SeoSetting(form)
-    await SaveSeoSettingFromFrontend(settingDomain)
-    toast.success(t('settings.seo.saveSuccess'))
+    if (await props.editor.save(fields.value.map(field => field.name))) {
+      toast.success(t(`settings.${props.section}.saveSuccess`))
+    }
   } catch (e) {
     console.error(e)
-    toast.error(t('settings.seo.saveFailed'))
+    toast.error(t(`settings.${props.section}.saveFailed`))
   }
 }
 
