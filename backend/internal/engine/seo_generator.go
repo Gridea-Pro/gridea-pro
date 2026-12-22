@@ -46,7 +46,7 @@ func (g *SeoGenerator) RenderRobotsTxt(buildDir string, data *template.TemplateD
 			sb.WriteString(fmt.Sprintf("\nSitemap: %s/sitemap.xml\n", domainUrl))
 		}
 		if agentSearch {
-			sb.WriteString(fmt.Sprintf("# Agent search: %s\n", AgentSearchEndpoint(data.ThemeConfig.Domain)))
+			fmt.Fprintf(&sb, "# Agent search: %s\n", AgentSearchEndpoint(data.ThemeConfig.Domain))
 		}
 		content = sb.String()
 	}
