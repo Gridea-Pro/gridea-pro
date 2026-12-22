@@ -399,7 +399,7 @@
       "llmsTxtOptional": "Überspringbare Kategorien",
       "llmsTxtOptionalDesc": "Ausgewählte Kategorien landen im Abschnitt „Optional“ am Ende der llms.txt, den KI bei knappem Kontext überspringen kann",
       "agentSearchEnabled": "Agent-Suchendpunkt generieren",
-      "agentSearchEnabledDesc": "Erzeugt bei jedem Rendern einen /.well-known/search-Endpunkt (wie Cloudflare Search for Agents), einen statischen search-index.json und agent:*-Meta-Tags auf jeder Seite. Der Endpunkt ist eine Cloudflare Pages Function und funktioniert nach dem Deploy auf Cloudflare Pages; bei anderen statischen Hosts ist nur die Indexdatei lesbar",
+      "agentSearchEnabledDesc": "Erstellt search-index.json und verweist auf /.well-known/search. Nur aktivieren, wenn die Domain Funktionen über Cloudflare Pages, Cloudflare Workers oder EdgeOne ausführt. GitHub Pages allein unterstützt diesen Endpunkt nicht.",
       "llmsTxtOptionalEmpty": "Noch keine Kategorien",
       "customHeadCode": "Benutzerdefinierter <head>-Code",
       "customHeadCodePlaceholder": "Benutzerdefiniertes HTML, das vor </head> eingefügt wird",

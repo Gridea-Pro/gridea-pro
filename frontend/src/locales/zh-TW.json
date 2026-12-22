@@ -399,7 +399,7 @@
       "llmsTxtOptional": "可略過的分類",
       "llmsTxtOptionalDesc": "勾選的分類會放進 llms.txt 末尾的「Optional」段：AI 上下文有限時可先略過，適合與網站主題關係不大的內容",
       "agentSearchEnabled": "生成 Agent 搜尋端點",
-      "agentSearchEnabledDesc": "渲染時生成 /.well-known/search 檢索端點（形狀對齊 Cloudflare Search for Agents）與靜態索引 search-index.json，並在每頁注入 agent:* 發現 meta。端點是 Cloudflare Pages Function，部署到 Cloudflare Pages 後生效；其他靜態託管下只有索引檔案可讀",
+      "agentSearchEnabledDesc": "產生 search-index.json，並在頁面宣告 /.well-known/search。僅在網站網域已接入 Cloudflare Pages Functions、Cloudflare Workers 或 EdgeOne 邊緣函式時啟用。單獨使用 GitHub Pages 無法執行搜尋。",
       "llmsTxtOptionalEmpty": "尚無分類",
       "customHeadCode": "自訂 head 程式碼",
       "customHeadCodePlaceholder": "在 </head> 前注入的自訂 HTML",

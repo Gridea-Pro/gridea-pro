@@ -2,11 +2,11 @@
 //
 // 接口形状对齐 Cloudflare Search for Agents：
 //   GET  /.well-known/search?q=<query>[&limit=1..10]
-//   QUERY/POST 同路径，body 为纯文本或 JSON {"q": "..."}
+//   POST 同路径，body 为纯文本或 JSON {"q": "..."}，支持 QUERY 的平台也可以使用该方法
 // 返回 Markdown 原文片段与出处链接（关键词检索：中文 bigram + 英文词，
 // 标题/描述/标签/分类加权，同一文档最多 2 个片段），不是 AI 生成的答案。
 // 索引为同站静态文件 /search-index.json，由 Gridea Pro 每次渲染时重新生成。
-// 本文件是 Cloudflare Pages Function，部署到 Cloudflare Pages 后生效。
+// Cloudflare Pages、Workers 与 EdgeOne 共用此处理器。
 
 function tokenize(s) {
   const out = new Set();
@@ -36,7 +36,7 @@ function md(body, status = 200) {
     headers: {
       "content-type": "text/markdown; charset=utf-8",
       "access-control-allow-origin": "*",
-      "cache-control": "public, max-age=300",
+      "cache-control": status === 200 ? "public, max-age=300" : "no-store",
     },
   });
 }
@@ -48,33 +48,70 @@ function linkText(s) {
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
+  const assets = env && typeof env.ASSETS?.fetch === "function" ? env.ASSETS : null;
+  // EdgeOne 的动态路由也会匹配 /foo/search，其他路径交还原站。
+  if (url.pathname !== "/.well-known/search" && url.pathname !== "/.well-known/search/") {
+    return assets ? assets.fetch(request) : fetch(request);
+  }
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, HEAD, POST, OPTIONS",
+      "access-control-allow-headers": "Content-Type",
+    } });
+  }
+  if (!["GET", "HEAD", "POST", "QUERY"].includes(request.method)) {
+    return new Response(null, { status: 405, headers: { allow: "GET, HEAD, POST, OPTIONS" } });
+  }
   let q = url.searchParams.get("q") || "";
   let limit = parseInt(url.searchParams.get("limit") || "5", 10);
   if (!Number.isFinite(limit)) limit = 5;
   limit = Math.min(10, Math.max(1, limit));
 
   if (!q && (request.method === "POST" || request.method === "QUERY")) {
-    const text = await request.text();
-    try { q = JSON.parse(text).q || ""; } catch { q = text; }
+    // 不能只信 Content-Length，分块请求也需要限制读取量。
+    const reader = request.body?.getReader();
+    const decoder = new TextDecoder();
+    let text = "", bytes = 0;
+    while (reader) {
+      const part = await reader.read();
+      if (part.done) break;
+      bytes += part.value.byteLength;
+      if (bytes > 8192) {
+        await reader.cancel();
+        return md("# Query too long\n", 413);
+      }
+      text += decoder.decode(part.value, {stream: true});
+    }
+    text += decoder.decode();
+    if (request.headers.get("content-type")?.includes("application/json") || text.trimStart().startsWith("{")) {
+      try { q = JSON.parse(text)?.q; } catch { return md("# Invalid query\n", 400); }
+    } else {
+      q = text;
+    }
   }
+  if (typeof q !== "string") return md("# Invalid query\n", 400);
   q = (q || "").replace(/\s+/g, " ").trim().slice(0, 500);
 
-  const indexURL = new URL("/search-index.json", url.origin);
-  const idxRes = env && env.ASSETS
-    ? await env.ASSETS.fetch(indexURL)
-    : await fetch(indexURL);
-  if (!idxRes.ok) {
+  const indexURL = new URL("/search-index.json", url.origin).href;
+  let index;
+  try {
+    const res = assets ? await assets.fetch(indexURL) : await fetch(indexURL);
+    if (res.ok) index = await res.json();
+  } catch {
+    // 部分托管服务会把缺失的文件回退到 HTML 首页。
+  }
+  if (!Array.isArray(index?.documents)) {
     return md("# Search unavailable\n\n索引暂不可用，请稍后再试，或直接读站点根目录的 /llms.txt。\n", 503);
   }
-  const index = await idxRes.json();
-  const docs = index.documents || [];
+  const docs = index.documents;
   const site = index.site || url.origin;
   const siteName = index.siteName || site;
 
   if (!q) {
     const recent = docs.filter(d => d.type === "post").slice(0, 10)
       .map(d => `- [${linkText(d.title)}](${d.url})${d.date ? ` · ${d.date}` : ""}`).join("\n");
-    return md(`# ${siteName} · Agent 搜索\n\n这是本站的 Agent 检索端点（形状对齐 Cloudflare Search for Agents，关键词检索）。\n\n用法：\`GET ${site}/.well-known/search?q=<关键词或自然语言问题>\`，可选 \`&limit=1..10\`；也支持 QUERY/POST，body 为纯文本或 JSON \`{"q":"..."}\`。返回 Markdown 原文片段与出处链接，不是 AI 生成的答案。引用请附上原文链接。\n\n站点导航：${site}/llms.txt · RSS：${site}/feed.xml\n\n## 最近文章\n\n${recent}\n`);
+    return md(`# ${siteName} · Agent 搜索\n\n这是本站的 Agent 检索端点（形状对齐 Cloudflare Search for Agents，关键词检索）。\n\n用法：\`GET ${site}/.well-known/search?q=<关键词或自然语言问题>\`，可选 \`&limit=1..10\`；也支持 POST，body 为纯文本或 JSON \`{"q":"..."}\`。返回 Markdown 原文片段与出处链接，不是 AI 生成的答案。引用请附上原文链接。\n\n站点导航：${site}/llms.txt · RSS：${site}/feed.xml\n\n## 最近文章\n\n${recent}\n`);
   }
 
   const tokens = tokenize(q);

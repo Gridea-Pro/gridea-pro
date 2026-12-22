@@ -1,7 +1,6 @@
 package engine
 
 import (
-	_ "embed"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -9,25 +8,18 @@ import (
 	"regexp"
 	"strings"
 
+	"gridea-pro/backend/internal/agentsearch"
 	"gridea-pro/backend/internal/template"
 )
 
-// Agent 搜索端点（/.well-known/search）：给 AI Agent 用的站点检索接口，
-// 接口形状对齐 Cloudflare Search for Agents（GET ?q= 返回 Markdown 原文片段），
-// 但不依赖 Cloudflare 托管域名——渲染时生成静态索引 search-index.json 与
-// Cloudflare Pages Function（functions/.well-known/search.js），部署到
-// Cloudflare Pages 后端点即可用；其他静态托管下索引文件本身也可被直接读取。
-// 由 SEO 设置里的 agentSearchEnabled 控制，默认关闭（端点需要 Pages Functions
-// 运行时，默认开启会在不支持的平台上留下指向 404 的发现 meta）。
+// 生成公开索引与 Pages 函数，发布时由 Workers、EdgeOne 适配各自的入口。
+// 纯静态平台只能读取索引，默认关闭搜索，避免公布不可访问的动态入口。
 
 // AgentSearchIndexFileName 静态索引文件名（站点根目录）
-const AgentSearchIndexFileName = "search-index.json"
+const AgentSearchIndexFileName = agentsearch.Index
 
 // AgentSearchEndpointPath 端点路径
 const AgentSearchEndpointPath = "/.well-known/search"
-
-//go:embed agent_search_function.js
-var agentSearchFunctionJS []byte
 
 type agentSearchDocument struct {
 	Type        string   `json:"type"` // post / memo
@@ -184,11 +176,11 @@ func (g *SeoGenerator) RenderAgentSearch(buildDir string, data *template.Templat
 	if err := g.manifest.WriteFile(filepath.Join(buildDir, AgentSearchIndexFileName), raw, 0644); err != nil {
 		return err
 	}
-	fnPath := filepath.Join(buildDir, "functions", ".well-known", "search.js")
+	fnPath := filepath.Join(buildDir, filepath.FromSlash(agentsearch.Function))
 	if err := os.MkdirAll(filepath.Dir(fnPath), 0755); err != nil {
 		return err
 	}
-	if err := g.manifest.WriteFile(fnPath, agentSearchFunctionJS, 0644); err != nil {
+	if err := g.manifest.WriteFile(fnPath, []byte(agentsearch.Source()), 0644); err != nil {
 		return err
 	}
 	g.logger.Info(fmt.Sprintf("✅ Agent 搜索端点生成成功 (%d 个文档)", len(index.Documents)))

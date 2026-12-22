@@ -43,6 +43,7 @@ type fakeCloudflare struct {
 	alreadyHave   map[string]bool // 服务端已有的内容哈希
 	manifest      map[string]map[string]any
 	uploaded      map[string]string // hash → 解码后的内容
+	module        string
 	metadata      map[string]any
 	subdomainOn   bool
 	customDomain  map[string]any
@@ -119,6 +120,10 @@ func (f *fakeCloudflare) handler(t *testing.T) http.HandlerFunc {
 				return
 			}
 			_ = json.NewDecoder(part).Decode(&f.metadata)
+			if part, err = mr.NextPart(); err == nil && part.FormName() == "worker.js" && part.Header.Get("Content-Type") == "application/javascript+module" {
+				data, _ := io.ReadAll(part)
+				f.module = string(data)
+			}
 			ok(map[string]any{"id": "my-blog"})
 		case p == "/accounts/acc1/workers/subdomain":
 			if f.noSubdomain {

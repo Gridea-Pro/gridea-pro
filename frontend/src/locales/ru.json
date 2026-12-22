@@ -399,7 +399,7 @@
       "llmsTxtOptional": "Необязательные категории",
       "llmsTxtOptionalDesc": "Отмеченные категории попадают в раздел «Optional» в конце llms.txt — ИИ может пропустить его при нехватке контекста",
       "agentSearchEnabled": "Генерировать поисковый эндпоинт для агентов",
-      "agentSearchEnabledDesc": "При каждом рендере создаёт эндпоинт /.well-known/search (в формате Cloudflare Search for Agents), статический search-index.json и meta-теги agent:* на каждой странице. Эндпоинт — это Cloudflare Pages Function и работает после деплоя на Cloudflare Pages; на другом статическом хостинге доступен только файл индекса",
+      "agentSearchEnabledDesc": "Создаёт search-index.json и указывает на странице адрес /.well-known/search. Включайте, только если ваш домен поддерживает функции Cloudflare Pages, Cloudflare Workers или EdgeOne. Одного GitHub Pages для поиска недостаточно.",
       "llmsTxtOptionalEmpty": "Категорий пока нет",
       "customHeadCode": "Пользовательский код <head>",
       "customHeadCodePlaceholder": "Пользовательский HTML, вставляемый перед </head>",
