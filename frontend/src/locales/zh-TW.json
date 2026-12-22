@@ -295,6 +295,7 @@
       "resetConfirm": "此操作將使該主題設定恢復到初始狀態，確認重置嗎？",
       "addItem": "新增項目",
       "selectColor": "選擇顏色",
+      "noMatchingPosts": "沒有符合的已發佈文章",
       "selectPost": "選擇文章",
       "resetToDefaults": "重置為預設",
       "uploadFailed": "上傳失敗",

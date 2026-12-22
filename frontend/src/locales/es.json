@@ -295,6 +295,7 @@
       "resetConfirm": "¿Restablecer la configuración del tema a los valores predeterminados?",
       "addItem": "Agregar elemento",
       "selectColor": "Seleccionar color",
+      "noMatchingPosts": "No hay artículos publicados que coincidan",
       "selectPost": "Seleccionar artículo",
       "resetToDefaults": "Restablecer valores predeterminados",
       "uploadFailed": "Error al subir",

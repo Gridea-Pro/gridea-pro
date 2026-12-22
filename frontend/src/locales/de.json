@@ -295,6 +295,7 @@
       "resetConfirm": "Designkonfiguration auf Standard zurücksetzen?",
       "addItem": "Element hinzufügen",
       "selectColor": "Farbe auswählen",
+      "noMatchingPosts": "Keine passenden veröffentlichten Beiträge",
       "selectPost": "Beitrag auswählen",
       "resetToDefaults": "Auf Standard zurücksetzen",
       "uploadFailed": "Hochladen fehlgeschlagen",

@@ -295,6 +295,7 @@
       "resetConfirm": "Redefinir configuração do tema para os padrões?",
       "addItem": "Adicionar Item",
       "selectColor": "Selecionar cor",
+      "noMatchingPosts": "Nenhum artigo publicado correspondente",
       "selectPost": "Selecionar Artigo",
       "resetToDefaults": "Redefinir para padrões",
       "uploadFailed": "Falha no envio",
