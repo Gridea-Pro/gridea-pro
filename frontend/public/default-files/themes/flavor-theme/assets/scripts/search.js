@@ -18,6 +18,7 @@
   var WEIGHT_TITLE = 10;
   var WEIGHT_TAG = 5;
   var WEIGHT_CONTENT = 1;
+  var TYPE_MEMO = 'memo';   // search.json 条目的 type：post（文章）/ memo（闪念）
 
   // -- State ------------------------------------------------------------------
   var posts = null;  // cached JSON — null means "not yet fetched"
@@ -75,7 +76,7 @@
       if (results) results.innerHTML = '';
       return;
     }
-    var recent = randomPick(posts, 8);
+    var recent = randomPick(posts.filter(function (p) { return !isMemo(p); }), 8);
     var html = '';
     for (var i = 0; i < recent.length; i++) {
       var p = recent[i];
@@ -112,8 +113,10 @@
   // -- Search algorithm -------------------------------------------------------
   /** Score a single post. Returns { score, titleHL, excerptHL } or null. */
   function scorePost(post, query) {
+    var memo = isMemo(post);
     var lq = query.toLowerCase();
-    var lt = (post.title || '').toLowerCase();
+    // 闪念的标题只是正文开头，不参与标题加权，否则开头带关键词的闪念会排到文章前面
+    var lt = memo ? '' : (post.title || '').toLowerCase();
     var lc = (post.content || '').toLowerCase();
     var tags = post.tags || [];
     var ti = lt.indexOf(lq);
@@ -133,10 +136,11 @@
     if (tagHit) score += WEIGHT_TAG;
     if (ci !== -1) score += WEIGHT_CONTENT * (1 + 1 / (1 + ci));
 
-    // Highlighted title
-    var titleHL = ti !== -1
-      ? hlMatch(post.title, ti, query.length)
-      : esc(post.title);
+    // Highlighted title（闪念不显示标题，避免和摘要重复，由类型标签代替）
+    var titleHL;
+    if (memo) titleHL = '<span class="search-result-item__type">闪念</span>';
+    else if (ti !== -1) titleHL = hlMatch(post.title, ti, query.length);
+    else titleHL = esc(post.title);
 
     // Excerpt with highlight (or plain opening if match is content-only)
     var excerptHL;
@@ -161,7 +165,7 @@
       var hit = scorePost(posts[i], q);
       if (hit) {
         matched.push({
-          link: posts[i].link, date: posts[i].date || '',
+          link: posts[i].link, date: posts[i].date || '', memo: isMemo(posts[i]),
           tags: posts[i].tags || [],
           titleHL: hit.titleHL, excerptHL: hit.excerptHL, score: hit.score
         });
@@ -170,7 +174,7 @@
 
     matched.sort(function (a, b) { return b.score - a.score; });
 
-    if (!matched.length) { showMsg('未找到相关文章'); activeIdx = -1; return; }
+    if (!matched.length) { showMsg('未找到相关内容'); activeIdx = -1; return; }
 
     var html = '';
     for (var j = 0; j < matched.length; j++) {
@@ -185,7 +189,7 @@
         }
         tagsHTML += '</div>';
       }
-      html += '<a class="search-result-item" href="' + esc(m.link) + '"'
+      html += '<a class="search-result-item' + (m.memo ? ' search-result-item--memo' : '') + '" href="' + esc(m.link) + '"'
         + ' role="option" aria-selected="false">'
         + '<div class="search-result-item__title">' + m.titleHL + ' <span class="search-arrow">→</span></div>'
         + '<div class="search-result-item__excerpt">' + m.excerptHL + '</div>'
@@ -245,7 +249,10 @@
   function openActive() {
     var items = resultItems();
     if (activeIdx >= 0 && activeIdx < items.length) {
-      window.location.href = items[activeIdx].getAttribute('href');
+      var href = items[activeIdx].getAttribute('href');
+      // 先关浮层：链接只改锚点（如已在闪念页时点闪念结果）时页面不会跳转，浮层必须自己关掉
+      closeSearch();
+      window.location.href = href;
     }
   }
 
@@ -265,6 +272,10 @@
   }
 
   // -- Utilities --------------------------------------------------------------
+  function isMemo(p) {
+    return !!p && p.type === TYPE_MEMO;
+  }
+
   function esc(s) {
     if (!s) return '';
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -314,6 +325,11 @@
 
     // Close: button, overlay background, Escape
     closeBtn.addEventListener('click', closeSearch);
+    // 点击任一结果先关浮层（不阻止默认跳转）。同页锚点链接不会刷新页面，不关的话浮层会一直盖着
+    results.addEventListener('click', function (e) {
+      var item = e.target.closest ? e.target.closest('.search-result-item') : null;
+      if (item) closeSearch();
+    });
     overlay.addEventListener('click', function (e) {
       if (e.target === overlay) closeSearch();
     });

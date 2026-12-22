@@ -210,6 +210,7 @@ my-theme/
     └── scripts/
 ```
 
+- 站内搜索：生成站点时会输出 `/api/search.json`，每个条目带 `type` 字段区分文章（`post`）和闪念（`memo`）。闪念条目的链接形如 `/memos/#memo-<id>`，主题需在闪念页给每条闪念加上 `id="memo-{{ memo.id }}"`，并让所有闪念在页面加载时就存在于 DOM 中（不要只靠"加载更多"），跳转才能定位到对应闪念
 - 开发文档：[主题开发指南](https://gridea.pro/docs/themes/) · [模板变量](https://gridea.pro/docs/themes/variables/) · [配置 Schema](https://gridea.pro/docs/themes/config-schema/)
 - 提交主题：[Gridea-Pro/gridea-pro-themes](https://github.com/Gridea-Pro/gridea-pro-themes)
 - 用 AI 开发主题：[theme-builder-skill](https://github.com/Gridea-Pro/theme-builder-skill)

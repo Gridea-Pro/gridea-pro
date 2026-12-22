@@ -91,8 +91,15 @@ type sitemapURLSet struct {
 	Urls    []sitemapURL `xml:"url"`
 }
 
+// 搜索条目类型，供主题区分文章和闪念
+const (
+	searchTypePost = "post"
+	searchTypeMemo = "memo"
+)
+
 // searchEntry 搜索索引条目
 type searchEntry struct {
+	Type    string   `json:"type"`
 	Title   string   `json:"title"`
 	Link    string   `json:"link"`
 	Date    string   `json:"date"`

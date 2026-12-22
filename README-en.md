@@ -214,6 +214,7 @@ my-theme/
     └── scripts/
 ```
 
+- Site search: the build writes `/api/search.json`; each entry has a `type` field, `post` or `memo`. Memo entries link to `/memos/#memo-<id>`, so the memos template should give each memo `id="memo-{{ memo.id }}"` and keep every memo in the DOM on page load (not only behind "load more") for the link to land on it
 - Docs (Chinese): [theme guide](https://gridea.pro/docs/themes/) · [template variables](https://gridea.pro/docs/themes/variables/) · [config schema](https://gridea.pro/docs/themes/config-schema/)
 - Submit a theme: [Gridea-Pro/gridea-pro-themes](https://github.com/Gridea-Pro/gridea-pro-themes)
 - Build themes with AI: [theme-builder-skill](https://github.com/Gridea-Pro/theme-builder-skill)

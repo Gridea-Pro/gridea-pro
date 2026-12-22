@@ -398,10 +398,14 @@ func (s *Engine) renderAllImpl(ctx context.Context) error {
 	// 完全独立、无依赖的页面与元数据生成
 	asyncTasks := []renderTask{
 		{"友链页", func() error { return s.pageRenderer.RenderFriends(ctx, buildDir, templateData) }},
-		{"闪念页", func() error { return s.pageRenderer.RenderMemos(ctx, buildDir, templateData) }},
+		// 闪念页与搜索数据串行：search.json 只在闪念页真正生成后才收录闪念，避免搜索结果指向不存在的页面
+		{"闪念页与搜索数据(search.json)", func() error {
+			memosWritten, memosErr := s.pageRenderer.RenderMemosPage(ctx, buildDir, templateData)
+			searchErr := s.searchBuilder.RenderSearchJSON(buildDir, templateData, memosWritten)
+			return errors.Join(memosErr, searchErr)
+		}},
 		{"主题页面", func() error { return s.pageRenderer.RenderThemePages(ctx, buildDir, templateData) }},
 		{"404页面", func() error { return s.pageRenderer.Render404(buildDir, templateData) }},
-		{"搜索数据(search.json)", func() error { return s.searchBuilder.RenderSearchJSON(buildDir, templateData) }},
 		{"RSS订阅(feed.xml)", func() error {
 			if !templateData.ThemeConfig.FeedEnabled {
 				return nil
