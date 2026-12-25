@@ -85,11 +85,73 @@
   margin-right: auto;
 }
 
-/* 单栏 source：源码限宽居中 */
+/* 单栏 source：外层容器铺满全宽以便滚动条贴在编辑器最右侧，
+   通过 .cm-scroller 左右留白维持 740px 居中阅读列宽 */
 .gridea-tiptap.is-post.mode-source .source-editor {
-  max-width: 740px;
-  margin-left: auto;
-  margin-right: auto;
+  width: 100%;
+  max-width: none;
+}
+.gridea-tiptap.is-post.mode-source .cm-scroller {
+  box-sizing: border-box;
+  padding-inline: max(0px, calc((100% - 740px) / 2));
+}
+
+/* ── 文档滚动条（富文本 .editor-scroll 与源码 .cm-scroller 共用） ──────────
+   App.vue 全局隐藏了 ::-webkit-scrollbar*，此处仅对编辑器主滚动容器按白名单恢复：
+   1. 必须同步覆写 scrollbar / track-piece / thumb 的 display，否则仍被全局隐藏压制；
+   2. 不设置标准 scrollbar-width / scrollbar-color，避免 Chromium 121+ (WebView2)
+      自动忽略 ::-webkit-scrollbar 自定义样式；
+   3. 10px 命中宽度 + 2px 透明边框（background-clip: content-box），兼顾易拖拽与
+      视觉上 6px 的纤细观感；scrollbar-gutter: stable 防止内容跨屏时居中正文横跳。 */
+.gridea-tiptap.mode-rich .editor-scroll,
+.gridea-tiptap.mode-source .cm-scroller {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.gridea-tiptap.mode-rich .editor-scroll::-webkit-scrollbar,
+.gridea-tiptap.mode-source .cm-scroller::-webkit-scrollbar {
+  display: block;
+  width: 10px;
+  height: 10px;
+}
+.gridea-tiptap.mode-rich .editor-scroll::-webkit-scrollbar-track,
+.gridea-tiptap.mode-rich .editor-scroll::-webkit-scrollbar-track-piece,
+.gridea-tiptap.mode-source .cm-scroller::-webkit-scrollbar-track,
+.gridea-tiptap.mode-source .cm-scroller::-webkit-scrollbar-track-piece {
+  display: block;
+  background: transparent;
+}
+.gridea-tiptap.mode-rich .editor-scroll::-webkit-scrollbar-thumb,
+.gridea-tiptap.mode-source .cm-scroller::-webkit-scrollbar-thumb {
+  display: block;
+  min-height: 36px;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-color: color-mix(in srgb, var(--editor-muted) 28%, transparent);
+  background-clip: content-box;
+}
+.gridea-tiptap.mode-rich .editor-scroll::-webkit-scrollbar-thumb:hover,
+.gridea-tiptap.mode-source .cm-scroller::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--editor-muted) 48%, transparent);
+}
+.gridea-tiptap.mode-rich .editor-scroll::-webkit-scrollbar-thumb:active,
+.gridea-tiptap.mode-source .cm-scroller::-webkit-scrollbar-thumb:active {
+  background-color: color-mix(in srgb, var(--editor-muted) 65%, transparent);
+}
+.gridea-tiptap.mode-rich .editor-scroll::-webkit-scrollbar-button,
+.gridea-tiptap.mode-source .cm-scroller::-webkit-scrollbar-button {
+  display: none;
+}
+.gridea-tiptap.mode-rich .editor-scroll::-webkit-scrollbar-corner,
+.gridea-tiptap.mode-source .cm-scroller::-webkit-scrollbar-corner {
+  display: block;
+  background: transparent;
+}
+
+/* 最右侧恢复 10px 滚动条后，右下角快捷键按钮略向左避让，避免滑块滚到底部时贴紧按钮 */
+.gridea-tiptap.mode-rich .shortcuts-fab,
+.gridea-tiptap.mode-source .shortcuts-fab {
+  right: 20px;
 }
 
 /* 双栏：两栏各自留横向内边距、内容铺满分栏（不再 740 居中，避免大片留白） */
