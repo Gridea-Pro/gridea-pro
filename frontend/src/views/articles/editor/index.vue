@@ -9,7 +9,8 @@
             <div class="editor-wrapper">
                 <!-- 标题/元信息通过 #header 插槽渲染到编辑器工具栏「下方」的滚动区，
                      使工具栏固定在顶部、其余随内容滚动（贴合 editor-vue 母版布局）。 -->
-                <TiptapEditor ref="tiptapEditor" v-model:value="form.content" :is-post-page="true"
+                <TiptapEditor ref="tiptapEditor" v-model:value="form.content"
+                    v-model:preview-open="previewVisible" :is-post-page="true"
                     :placeholder="$t('article.editorPlaceholder')"
                     class="post-editor" @focus="handleEditorFocus"
                     @keydown="(e: KeyboardEvent) => handleInputKeydown(e, form.content)">
@@ -221,6 +222,13 @@ const previewDialogRef = ref<InstanceType<typeof PreviewDialog> | null>(null)
 watch(() => form.content, (newVal) => {
     console.log('[Editor View] form.content changed, length:', newVal?.length)
 }, { immediate: true })
+
+// 工具栏预览按钮与快捷键统一经 previewVisible 打开预览抽屉，打开前确保渲染最新正文
+watch(previewVisible, (open) => {
+    if (open) {
+        previewHtml.value = markdownIt.render(form.content || '')
+    }
+})
 
 // ── 关闭逻辑 ────────────────────────────────────────────
 

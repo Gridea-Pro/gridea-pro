@@ -6,7 +6,7 @@
 import { computed, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const props = defineProps<{ open: boolean }>()
+const props = defineProps<{ open: boolean; showPreview?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 // ESC 关闭：遮罩 div 不可聚焦、keydown 落不进来，必须用 window 级监听（开时挂、关时摘）
@@ -40,6 +40,7 @@ const groups = computed((): { title: string; items: Item[] }[] => [
       { name: t('editor.shortcuts.undo'), keys: [MOD, 'Z'] },
       { name: t('editor.shortcuts.redo'), keys: [SHIFT, MOD, 'Z'] },
       { name: t('editor.shortcuts.save'), keys: [MOD, 'S'] },
+      ...(props.showPreview ? [{ name: t('editor.preview'), keys: [MOD, 'P'] }] : []),
       { name: t('editor.shortcuts.slash'), keys: ['/'] },
     ],
   },
