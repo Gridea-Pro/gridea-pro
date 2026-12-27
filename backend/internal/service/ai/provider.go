@@ -50,7 +50,7 @@ func NewProviderFromInfo(info ProviderInfo) (Provider, ProviderInfo, error) {
 	info.BaseURL = strings.TrimRight(strings.TrimSpace(info.BaseURL), "/")
 	switch info.Protocol {
 	case ProtocolOpenAI:
-		return &openAICompatProvider{baseURL: info.BaseURL}, info, nil
+		return &openAICompatProvider{baseURL: info.BaseURL, headers: info.Headers}, info, nil
 	case ProtocolAnthropic:
 		return &anthropicProvider{baseURL: info.BaseURL}, info, nil
 	case ProtocolGemini:

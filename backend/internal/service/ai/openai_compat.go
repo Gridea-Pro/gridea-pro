@@ -12,9 +12,17 @@ import (
 
 // openAICompatProvider OpenAI 兼容协议适配器
 // 适用于：OpenAI / GLM / Deepseek / Kimi / 小米 / Mistral / Groq /
-// 豆包 / 通义千问 / OpenRouter / xAI 等
+// 豆包 / 通义千问 / OpenRouter / TrustedRouter / xAI 等
 type openAICompatProvider struct {
 	baseURL string
+	headers map[string]string // 厂商声明的固定请求头
+}
+
+func (p *openAICompatProvider) setHeaders(req *http.Request, apiKey string) {
+	for k, v := range p.headers {
+		req.Header.Set(k, v)
+	}
+	req.Header.Set("Authorization", "Bearer "+apiKey)
 }
 
 type openAIChatMessage struct {
@@ -42,7 +50,10 @@ type openAIChatResponse struct {
 
 type openAIModelListResponse struct {
 	Data []struct {
-		ID string `json:"id"`
+		ID           string `json:"id"`
+		Architecture struct {
+			OutputModalities []string `json:"output_modalities"`
+		} `json:"architecture"`
 	} `json:"data"`
 }
 
@@ -67,7 +78,7 @@ func (p *openAICompatProvider) Chat(ctx context.Context, req ChatRequest, apiKey
 		return "", fmt.Errorf("请求创建失败: %w", err)
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Authorization", "Bearer "+apiKey)
+	p.setHeaders(httpReq, apiKey)
 
 	resp, err := httpClient.Do(httpReq)
 	if err != nil {
@@ -106,7 +117,7 @@ func (p *openAICompatProvider) ListModels(ctx context.Context, apiKey string, ht
 	if err != nil {
 		return nil, err
 	}
-	httpReq.Header.Set("Authorization", "Bearer "+apiKey)
+	p.setHeaders(httpReq, apiKey)
 
 	resp, err := httpClient.Do(httpReq)
 	if err != nil {
@@ -128,9 +139,18 @@ func (p *openAICompatProvider) ListModels(ctx context.Context, apiKey string, ht
 	}
 	models := make([]string, 0, len(listResp.Data))
 	for _, m := range listResp.Data {
-		if m.ID != "" {
-			models = append(models, m.ID)
+		if m.ID == "" {
+			continue
 		}
+		// 聚合平台会声明输出类型，以此为准；关键词只用于没有声明的厂商
+		// （例如 "search" 会误伤 nousresearch/ 下的全部对话模型）
+		if out := m.Architecture.OutputModalities; len(out) > 0 {
+			if len(out) == 1 && out[0] == "text" {
+				models = append(models, m.ID)
+			}
+			continue
+		}
+		models = append(models, filterChatModels([]string{m.ID})...)
 	}
-	return filterChatModels(models), nil
+	return models, nil
 }

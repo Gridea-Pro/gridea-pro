@@ -17,15 +17,17 @@ type ProviderInfo struct {
 	BaseURL       string   `json:"baseURL"`       // API 端点
 	DefaultModels []string `json:"defaultModels"` // 精选默认模型
 	APIKeyURL     string   `json:"apiKeyURL"`     // 获取 API Key 的页面
+
+	Headers map[string]string `json:"-"` // 随请求附带的固定请求头（不含用户数据），仅 OpenAI 协议使用
 }
 
-// providerRegistry 13 家自定义厂商的注册表
+// providerRegistry 14 家自定义厂商的注册表
 // 顺序即前端下拉框展示顺序
 //
 // 排序原则：
 //  1. 国际主流（OpenAI / Anthropic / Google / xAI）—— 用户认知度最高
 //  2. 国内主流（DeepSeek / 智谱 / Kimi / 通义 / 豆包 / 小米）—— 中国用户无需代理
-//  3. 特殊用途（OpenRouter 聚合 / Mistral 欧洲 / Groq 速度特化）—— 进阶选项
+//  3. 特殊用途（OpenRouter、TrustedRouter 聚合 / Mistral 欧洲 / Groq 速度特化）—— 进阶选项
 var providerRegistry = []ProviderInfo{
 	// ─── 国际主流 ──────────────────────────────────────
 	{
@@ -160,6 +162,19 @@ var providerRegistry = []ProviderInfo{
 			"google/gemini-2.0-flash-exp",
 		},
 		APIKeyURL: "https://openrouter.ai/keys",
+	},
+	{
+		ID:       "trustedrouter",
+		Name:     "TrustedRouter",
+		Protocol: ProtocolOpenAI,
+		BaseURL:  "https://api.trustedrouter.com/v1",
+		DefaultModels: []string{
+			"openai/gpt-4o-mini",
+			"anthropic/claude-haiku-4.5",
+			"google/gemini-2.5-flash-lite",
+		},
+		APIKeyURL: "https://trustedrouter.com/console/api-keys?utm_source=gridea-pro",
+		Headers:   map[string]string{"X-Title": "Gridea Pro"},
 	},
 	{
 		ID:       "mistral",
