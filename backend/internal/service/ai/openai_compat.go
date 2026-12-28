@@ -57,20 +57,26 @@ type openAIModel struct {
 
 // supportsTextChat 判断模型能否用于文本对话。
 //
-// 平台明确声明的能力优先；没有声明或格式无法识别时，退回关键词过滤。
+// 明确的能力限制优先；缺少输出类型时，仍可依据对话声明判断，再退回关键词过滤。
 func (m openAIModel) supportsTextChat() bool {
+	hasChat := false
 	var endpoints []string
-	if json.Unmarshal(m.Endpoints, &endpoints) == nil && len(endpoints) > 0 &&
-		!slices.ContainsFunc(endpoints, func(e string) bool { return strings.HasSuffix(e, "/chat/completions") }) {
-		return false
+	if json.Unmarshal(m.Endpoints, &endpoints) == nil && len(endpoints) > 0 {
+		if !slices.ContainsFunc(endpoints, func(e string) bool { return strings.HasSuffix(e, "/chat/completions") }) {
+			return false
+		}
+		hasChat = true
 	}
 
 	// 用指针区分「没有声明」和「明确为 false」
 	var ext struct {
 		SupportsChat *bool `json:"supports_chat"`
 	}
-	if json.Unmarshal(m.TrustedRouter, &ext) == nil && ext.SupportsChat != nil && !*ext.SupportsChat {
-		return false
+	if json.Unmarshal(m.TrustedRouter, &ext) == nil && ext.SupportsChat != nil {
+		if !*ext.SupportsChat {
+			return false
+		}
+		hasChat = true
 	}
 
 	var arch map[string]json.RawMessage
@@ -81,7 +87,7 @@ func (m openAIModel) supportsTextChat() bool {
 	if output := modalities(arch["output_modalities"]); len(output) > 0 {
 		return slices.Contains(output, "text")
 	}
-	return len(filterChatModels([]string{m.ID})) > 0
+	return hasChat || len(filterChatModels([]string{m.ID})) > 0
 }
 
 // modalities 解析输入/输出类型列表；缺失或不是字符串数组时返回 nil
