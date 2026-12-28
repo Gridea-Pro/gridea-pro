@@ -14,7 +14,7 @@ import (
 
 // openAICompatProvider OpenAI 兼容协议适配器
 // 适用于：OpenAI / GLM / Deepseek / Kimi / 小米 / Mistral / Groq /
-// 豆包 / 通义千问 / OpenRouter / TrustedRouter / xAI 等
+// 豆包 / 通义千问 / OpenRouter / TrustedRouter / MartLLM / xAI 等
 type openAICompatProvider struct {
 	baseURL string
 }
