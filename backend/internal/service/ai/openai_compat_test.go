@@ -28,6 +28,7 @@ func TestAggregatorRequests(t *testing.T) {
 	for id, baseURL := range map[string]string{
 		"trustedrouter": "https://api.trustedrouter.com/v1",
 		"openrouter":    "https://openrouter.ai/api/v1",
+		"martllm":       "https://api.martllm.com/v1",
 	} {
 		t.Run(id, func(t *testing.T) {
 			var urls []string
