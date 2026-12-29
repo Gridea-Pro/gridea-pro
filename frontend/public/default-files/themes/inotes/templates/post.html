@@ -2,7 +2,6 @@
 
 <head>
     {{template "head" .}}
-    <meta name="description" content="{{.Post.Description}}" />
     <meta name="keywords" content="{{range $i, $e := .Post.Tags}}{{if $i}},{{end}}{{$e.Name}}{{end}}" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.10.0/katex.min.css">
     <script src="//cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.5.1/build/highlight.min.js"></script>
@@ -57,6 +56,20 @@
                         {{.Post.NextPost.Title}}
                     </h3>
                 </a>
+            </div>
+            {{end}}
+
+            {{if .Post.RelatedPosts}}
+            <div class="related-posts">
+                <div class="related-posts-title">推荐阅读</div>
+                <ul>
+                    {{range .Post.RelatedPosts}}
+                    <li>
+                        <a href="{{.Link}}">{{.Title}}</a>
+                        {{if .DateFormat}}<time datetime="{{.DateFormat}}">{{.DateFormat}}</time>{{end}}
+                    </li>
+                    {{end}}
+                </ul>
             </div>
             {{end}}
 

@@ -13,37 +13,41 @@ var app = new Vue({
 
 <% if (typeof commentSetting !== 'undefined' && commentSetting.showComment) { %>
 
-  <% if (commentSetting.commentPlatform === 'gitalk') { %>
+  <% if (commentSetting.commentPlatform === 'Gitalk') { %>
     <script src="https://unpkg.com/gitalk/dist/gitalk.min.js"></script>
     <script>
 
+      if (document.getElementById('gitalk-container')) {
       var gitalk = new Gitalk({
-        clientID: '<%= commentSetting.gitalkSetting.clientId %>',
-        clientSecret: '<%= commentSetting.gitalkSetting.clientSecret %>',
-        repo: '<%= commentSetting.gitalkSetting.repository %>',
-        owner: '<%= commentSetting.gitalkSetting.owner %>',
-        admin: ['<%= commentSetting.gitalkSetting.owner %>'],
+        clientID: '<%= commentSetting.clientId %>',
+        clientSecret: '<%= commentSetting.clientSecret %>',
+        repo: '<%= commentSetting.repo %>',
+        owner: '<%= commentSetting.owner %>',
+        admin: '<%= commentSetting.admin || commentSetting.owner %>'.split(',').map(function (s) { return s.trim() }).filter(Boolean),
         id: (location.pathname).substring(0, 49),      // Ensure uniqueness and length less than 50
         distractionFreeMode: false  // Facebook-like distraction free mode
       })
 
       gitalk.render('gitalk-container')
+      }
 
     </script>
   <% } %>
 
-  <% if (commentSetting.commentPlatform === 'disqus') { %>
+  <% if (commentSetting.commentPlatform === 'Disqus') { %>
     <script src="https://unpkg.com/disqusjs@1.1/dist/disqus.js"></script>
     <script>
 
     var options = {
-      shortname: '<%= commentSetting.disqusSetting.shortname %>',
-      apikey: '<%= commentSetting.disqusSetting.apikey %>',
+      shortname: '<%= commentSetting.shortname %>',
+      apikey: '<%= commentSetting.apiKey %>',
     }
-    if ('<%= commentSetting.disqusSetting.api %>') {
-      options.api = '<%= commentSetting.disqusSetting.api %>'
+    if ('<%= commentSetting.api %>') {
+      options.api = '<%= commentSetting.api %>'
     }
-    var dsqjs = new DisqusJS(options)
+    if (document.getElementById('disqus_thread')) {
+      var dsqjs = new DisqusJS(options)
+    }
 
     </script>
   <% } %>

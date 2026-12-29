@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}404 | {{ config.siteName }}{% endblock %}
+
+{% block content %}
+<section style="padding: 80px 0; text-align: center;">
+  <h1 style="margin: 0 0 16px; font-size: 64px;">404</h1>
+  <p style="margin: 0 0 32px; opacity: 0.6;">你要找的页面不存在</p>
+  <a href="{{ config.domain }}/">返回首页</a>
+</section>
+{% endblock %}

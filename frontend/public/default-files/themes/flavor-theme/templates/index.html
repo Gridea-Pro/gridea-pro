@@ -30,7 +30,7 @@
   <section class="section-popular">
     <div class="section-header">
       <h2 class="section-title">热门文章</h2>
-      <a href="/post" class="section-more meta-text">查看全部 &rarr;</a>
+      <a href="/{{ theme_config.postPath|default:"post" }}/" class="section-more meta-text">查看全部 &rarr;</a>
     </div>
     <div class="compact-grid">
       {% for post in posts %}

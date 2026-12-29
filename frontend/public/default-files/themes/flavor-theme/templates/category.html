@@ -9,7 +9,7 @@
   <div class="cat-hero__scrim"></div>
   {% endif %}
   <div class="cat-hero__inner">
-    <a href="/categories" class="cat-hero__back">&larr; 所有分类</a>
+    <a href="/{{ theme_config.categoriesPath|default:"categories" }}/" class="cat-hero__back">&larr; 所有分类</a>
     <span class="cat-hero__eyebrow">分类</span>
     <h1 class="cat-hero__title">{{ category.name }}</h1>
     {% if category.description %}

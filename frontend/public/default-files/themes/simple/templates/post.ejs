@@ -2,7 +2,6 @@
 <html>
   <head>
     <%- include('./_blocks/head', { siteTitle: `${post.title} | ${themeConfig.siteName}` }) %>
-    <meta name="description" content="<%- post.description %>" />
     <meta name="keywords" content="<%- post.tags.map(tag => tag.name).join(',') %>" />
   </head>
   <body>
@@ -50,13 +49,27 @@
                 </a>
               </div>
             <% } %>
+            <% var relatedPosts = post.relatedPosts || []; %>
+            <% if (relatedPosts.length > 0) { %>
+              <div class="related-posts">
+                <div class="related-posts-title">推荐阅读</div>
+                <ul>
+                  <% relatedPosts.forEach(function(item) { %>
+                    <li>
+                      <a href="<%= item.link %>"><%= item.title %></a>
+                      <% if (item.dateFormat) { %><time datetime="<%= item.dateFormat %>"><%= item.dateFormat %></time><% } %>
+                    </li>
+                  <% }); %>
+                </ul>
+              </div>
+            <% } %>
 
             <% if (typeof commentSetting !== 'undefined' && commentSetting.showComment) { %>
-              <% if (commentSetting.commentPlatform === 'gitalk') { %>
+              <% if (commentSetting.commentPlatform === 'Gitalk') { %>
                 <div id="gitalk-container" data-aos="fade-in"></div>
               <% } %>
 
-              <% if (commentSetting.commentPlatform === 'disqus') { %>
+              <% if (commentSetting.commentPlatform === 'Disqus') { %>
                 <div id="disqus_thread" data-aos="fade-in"></div>
               <% } %>
             <% } %>

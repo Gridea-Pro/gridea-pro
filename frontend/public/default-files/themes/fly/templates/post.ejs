@@ -58,14 +58,28 @@
             </a>
           </div>
           <% } %>
+        <% var relatedPosts = post.relatedPosts || []; %>
+        <% if (relatedPosts.length > 0) { %>
+          <div class="related-posts">
+            <div class="related-posts-title">推荐阅读</div>
+            <ul>
+              <% relatedPosts.forEach(function(item) { %>
+                <li>
+                  <a href="<%= item.link %>"><%= item.title %></a>
+                  <% if (item.dateFormat) { %><time datetime="<%= item.dateFormat %>"><%= item.dateFormat %></time><% } %>
+                </li>
+              <% }); %>
+            </ul>
+          </div>
+        <% } %>
       </div>
 
       <% if (typeof commentSetting !== 'undefined' && commentSetting.showComment) { %>
-        <% if (commentSetting.commentPlatform === 'gitalk') { %>
+        <% if (commentSetting.commentPlatform === 'Gitalk') { %>
           <div id="gitalk-container"></div>
         <% } %>
 
-        <% if (commentSetting.commentPlatform === 'disqus') { %>
+        <% if (commentSetting.commentPlatform === 'Disqus') { %>
           <div id="disqus_thread"></div>
         <% } %>
       <% } %>

@@ -40,22 +40,15 @@
 </article>
 
 
-{% if post.link %}
-{% if not "about" in post.link %}
 {% include "partials/post-tags.html" %}
-{% endif %}
-{% endif %}
 
 <div class="mod-post__poster">
 </div>
 
 </div>
 
-{% if post.link %}
-{% if not "about" in post.link %}
 {% include "partials/post-pagination.html" %}
-{% endif %}
-{% endif %}
+{% include "partials/post-related.html" %}
 
 {% include "partials/comments.html" %}
 {% include "partials/reading-progress.html" %}

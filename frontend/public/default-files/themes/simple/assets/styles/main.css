@@ -597,6 +597,28 @@ a {
   color: #ced4da;
   margin-bottom: 16px;
 }
+.related-posts {
+  margin: 32px 0;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #ced4da;
+}
+.related-posts .related-posts-title {
+  color: #ced4da;
+  margin-bottom: 16px;
+}
+.related-posts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.related-posts li {
+  padding: 6px 0;
+}
+.related-posts time {
+  margin-left: 8px;
+  font-size: 13px;
+  color: #adb5bd;
+}
 .archives-title,
 .tag-list-title,
 .current-tag {

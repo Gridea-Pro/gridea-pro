@@ -3,7 +3,7 @@
 {% block content %}
 <div class="container">
   <div class="page-header">
-    <a href="/tags" class="page-back meta-text">&larr; 所有标签</a>
+    <a href="/{{ theme_config.tagsPath|default:"tags" }}/" class="page-back meta-text">&larr; 所有标签</a>
     <h1 class="page-title"><span class="page-title__hash">#</span>{{ tag.name }}</h1>
     {% if posts|length > 0 %}
     <p class="page-subtitle meta-text">共 {{ posts|length }} 篇文章</p>

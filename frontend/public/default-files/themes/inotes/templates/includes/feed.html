@@ -1,0 +1,5 @@
+{{define "feed"}}
+{{if .ThemeConfig.FeedEnabled}}
+<link rel="alternate" type="application/rss+xml" title="{{.ThemeConfig.SiteName}} - RSS" href="/feed.xml">
+{{end}}
+{{end}}

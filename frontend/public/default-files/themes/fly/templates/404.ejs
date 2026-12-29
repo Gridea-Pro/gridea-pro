@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <%- include('./includes/head', { siteTitle: `404 | ${themeConfig.siteName}` }) %>
+  </head>
+  <body>
+    <div id="app" class="main">
+      <%- include('./includes/header') %>
+
+      <div class="content-container">
+        <div style="padding: 80px 0; text-align: center;">
+          <h1 style="margin: 0 0 16px; font-size: 64px;">404</h1>
+          <p style="margin: 0 0 32px; color: #999;">你要找的页面不存在</p>
+          <a class="purple-link" href="<%= themeConfig.domain %>/">返回首页</a>
+        </div>
+      </div>
+
+      <%- include('./includes/footer') %>
+    </div>
+    <%- include('./includes/scripts') %>
+  </body>
+</html>

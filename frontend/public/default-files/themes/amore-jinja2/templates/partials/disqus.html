@@ -6,11 +6,11 @@
 <script>
 
 var options = {
-  shortname: '{{ commentSetting.disqusSetting.shortname }}',
-  apikey: '{{ commentSetting.disqusSetting.apikey }}',
+  shortname: '{{ commentSetting.shortname }}',
+  apikey: '{{ commentSetting.apiKey }}',
 }
-if ('{{ commentSetting.disqusSetting.api }}') {
-  options.api = '{{ commentSetting.disqusSetting.api }}'
+if ('{{ commentSetting.api }}') {
+  options.api = '{{ commentSetting.api }}'
 }
 var dsqjs = new DisqusJS(options)
 

@@ -1,0 +1,11 @@
+<% var related = post.relatedPosts || []; %>
+<% if (related.length > 0) { %>
+<div class="mod-post__related">
+    <h3 class="mod-post__related-title">推荐阅读</h3>
+    <ul>
+        <% related.forEach(function (item) { %>
+        <li><a href="<%= item.link %>"><%= item.title %></a><time datetime="<%= item.dateFormat %>"><%= item.dateFormat %></time></li>
+        <% }); %>
+    </ul>
+</div>
+<% } %>
