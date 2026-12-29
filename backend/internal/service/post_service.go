@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"gridea-pro/backend/internal/domain"
 	"sync"
 )
@@ -95,22 +94,11 @@ func (s *PostService) SavePost(ctx context.Context, post *domain.Post) error {
 		post.CategoryIDs = catIDs
 	}
 
-	// Check if update or create by trying to get by filename
-	// Or simply call Update if we know it exists.
-	// But `post` arg is generic.
-	// If it's a new post, user might not provide "DeleteFileName" (rename source).
-	// Let's try GetByFileName to see if it exists.
-	// 3. check for rename
-	if post.DeleteFileName != "" && post.DeleteFileName != post.FileName {
-		if _, err := s.repo.GetByFileName(ctx, post.DeleteFileName); err == nil {
-			if err := s.repo.Delete(ctx, post.DeleteFileName); err != nil {
-				return fmt.Errorf("failed to delete old file during rename: %w", err)
-			}
-		}
-		return s.repo.Create(ctx, post)
+	// 改名仍是同一篇文章，整篇删除会同时清理封面和正文引用的图片。
+	if post.DeleteFileName != "" {
+		return s.repo.Update(ctx, post)
 	}
 
-	// 4. Standard Create/Update check
 	_, err := s.repo.GetByFileName(ctx, post.FileName)
 	if err == nil {
 		return s.repo.Update(ctx, post)
