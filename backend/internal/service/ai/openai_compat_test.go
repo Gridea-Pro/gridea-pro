@@ -26,8 +26,7 @@ func jsonClient(check func(*http.Request), body func(*http.Request) string) *htt
 // TestAggregatorRequests 确认对话与模型列表都发往对应平台并带上 Bearer 鉴权，且不附带来源标识。
 func TestAggregatorRequests(t *testing.T) {
 	for id, baseURL := range map[string]string{
-		"trustedrouter": "https://api.trustedrouter.com/v1",
-		"openrouter":    "https://openrouter.ai/api/v1",
+		"openrouter": "https://openrouter.ai/api/v1",
 	} {
 		t.Run(id, func(t *testing.T) {
 			var urls []string
@@ -81,24 +80,19 @@ func TestListModelsKeepsTextChatModels(t *testing.T) {
 		{"没有扩展字段的对话模型", `{"id":"gpt-4o-mini"}`, true},
 		{"没有扩展字段，按关键词排除", `{"id":"text-embedding-3-large"}`, false},
 		{"名字含 search 的文本模型", `{"id":"nousresearch/hermes-4-70b","architecture":{"input_modalities":["text"],"output_modalities":["text"]}}`, true},
-		{"仅声明支持对话时优先于关键词", `{"id":"nousresearch/hermes-4-70b","trustedrouter":{"supports_chat":true}}`, true},
 		{"仅提供对话接口时优先于关键词", `{"id":"nousresearch/hermes-4-70b","endpoints":` + chatEndpoints + `}`, true},
-		{"输出类型格式异常仍保留对话声明", `{"id":"nousresearch/hermes-4-70b","trustedrouter":{"supports_chat":true},"architecture":{"output_modalities":"text"}}`, true},
+		{"输出类型格式异常仍保留对话接口声明", `{"id":"nousresearch/hermes-4-70b","endpoints":` + chatEndpoints + `,"architecture":{"output_modalities":"text"}}`, true},
 		{"对话接口不能覆盖非文本输入", `{"id":"vendor/listen","endpoints":` + chatEndpoints + `,"architecture":{"input_modalities":["audio"]}}`, false},
-		{"支持对话不能覆盖非文本输出", `{"id":"vendor/draw","trustedrouter":{"supports_chat":true},"architecture":{"output_modalities":["image"]}}`, false},
-		{"无有效对话声明时仍按关键词排除", `{"id":"vendor/rerank","trustedrouter":{"supports_chat":null},"endpoints":[]}`, false},
+		{"对话接口不能覆盖非文本输出", `{"id":"vendor/draw","endpoints":` + chatEndpoints + `,"architecture":{"output_modalities":["image"]}}`, false},
+		{"无有效对话声明时仍按关键词排除", `{"id":"vendor/rerank","endpoints":[]}`, false},
 		{"同时输出文本和图片的 Auto 路由", `{"id":"openrouter/auto","architecture":{"input_modalities":["text","image"],"output_modalities":["text","image"]},"endpoints":` + chatEndpoints + `}`, true},
 		{"只支持批处理", `{"id":"vendor/chat-batch","architecture":{"input_modalities":["text"],"output_modalities":["text"]},"endpoints":["/api/v1/batches"]}`, false},
-		{"输出文本但声明不支持对话", `{"id":"trustedrouter/advisor","architecture":{"input_modalities":["text"],"output_modalities":["text"]},"trustedrouter":{"supports_chat":false}}`, false},
-		{"声明支持对话", `{"id":"vendor/chat","architecture":{"input_modalities":["text"],"output_modalities":["text"]},"trustedrouter":{"supports_chat":true}}`, true},
-		{"没有 supports_chat 不等于 false", `{"id":"vendor/chat","trustedrouter":{"provider":"vendor"}}`, true},
-		{"supports_chat 为 null 不等于 false", `{"id":"vendor/chat","trustedrouter":{"supports_chat":null}}`, true},
 		{"只输出图片", `{"id":"midjourney/niji-8","architecture":{"output_modalities":["image"]}}`, false},
 		{"不接受文本输入", `{"id":"vendor/listen","architecture":{"input_modalities":["audio"],"output_modalities":["text"]}}`, false},
 		{"architecture 是字符串", `{"id":"chat","architecture":"transformer"}`, true},
 		{"architecture 是字符串时仍按关键词排除", `{"id":"voyage/rerank-3","architecture":"transformer"}`, false},
 		{"输出类型是字符串，输入类型仍然有效", `{"id":"vendor/listen","architecture":{"input_modalities":["audio"],"output_modalities":"text"}}`, false},
-		{"endpoints 和 trustedrouter 格式不符", `{"id":"vendor/chat","endpoints":{"chat":true},"trustedrouter":"yes"}`, true},
+		{"接口列表格式不符仍保留文本模型", `{"id":"nousresearch/hermes-4-70b","endpoints":{"chat":true},"architecture":{"output_modalities":["text"]}}`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// 后面的模型必须始终返回：前一个模型的任何字段都不能影响整个列表

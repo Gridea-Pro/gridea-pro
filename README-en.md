@@ -163,7 +163,7 @@ Gridea Pro includes an [MCP (Model Context Protocol)](https://modelcontextprotoc
 - With `DEPLOY_ENABLED=true` the AI can trigger publishing. It is off by default.
 - MCP responses can arrive out of order; match them by JSON-RPC `id`. See [#118](https://github.com/Gridea-Pro/gridea-pro/issues/118).
 
-**Model providers**: a built-in free model (20 requests per day) works without an API key. You can also connect OpenAI, Anthropic, Gemini, DeepSeek, Kimi, Qwen, GLM, Doubao, Mistral, xAI, OpenRouter, TrustedRouter or any OpenAI-compatible service.
+**Model providers**: a built-in free model (20 requests per day) works without an API key. You can also connect OpenAI, Anthropic, Gemini, DeepSeek, Kimi, Qwen, GLM, Doubao, Mistral, xAI, OpenRouter or any OpenAI-compatible service.
 
 ### PWA and languages
 
