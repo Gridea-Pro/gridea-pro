@@ -14,7 +14,7 @@ import (
 
 // openAICompatProvider OpenAI 兼容协议适配器
 // 适用于：OpenAI / GLM / Deepseek / Kimi / 小米 / Mistral / Groq /
-// 豆包 / 通义千问 / OpenRouter / TrustedRouter / xAI 等
+// 豆包 / 通义千问 / OpenRouter / xAI 等
 type openAICompatProvider struct {
 	baseURL string
 }
@@ -49,10 +49,9 @@ type openAIModelListResponse struct {
 // openAIModel 公共解析只依赖 id。其余是部分平台才有的扩展字段，
 // 保留原始 JSON 由 supportsTextChat 逐个解析，格式不符时不影响整个列表。
 type openAIModel struct {
-	ID            string          `json:"id"`
-	Architecture  json.RawMessage `json:"architecture"`  // OpenRouter / TrustedRouter：输入输出类型
-	Endpoints     json.RawMessage `json:"endpoints"`     // OpenRouter：可用的接口路径
-	TrustedRouter json.RawMessage `json:"trustedrouter"` // TrustedRouter：supports_chat
+	ID           string          `json:"id"`
+	Architecture json.RawMessage `json:"architecture"` // 输入输出类型
+	Endpoints    json.RawMessage `json:"endpoints"`    // 可用的接口路径
 }
 
 // supportsTextChat 判断模型能否用于文本对话。
@@ -63,17 +62,6 @@ func (m openAIModel) supportsTextChat() bool {
 	var endpoints []string
 	if json.Unmarshal(m.Endpoints, &endpoints) == nil && len(endpoints) > 0 {
 		if !slices.ContainsFunc(endpoints, func(e string) bool { return strings.HasSuffix(e, "/chat/completions") }) {
-			return false
-		}
-		hasChat = true
-	}
-
-	// 用指针区分「没有声明」和「明确为 false」
-	var ext struct {
-		SupportsChat *bool `json:"supports_chat"`
-	}
-	if json.Unmarshal(m.TrustedRouter, &ext) == nil && ext.SupportsChat != nil {
-		if !*ext.SupportsChat {
 			return false
 		}
 		hasChat = true

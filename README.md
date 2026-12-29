@@ -159,7 +159,7 @@ Gridea Pro 内置 [MCP（Model Context Protocol）](https://modelcontextprotocol
 - `DEPLOY_ENABLED=true` 时 AI 可以直接触发发布，默认关闭。
 - MCP 响应可能乱序到达，请按 JSON-RPC `id` 匹配响应，详见 [#118](https://github.com/Gridea-Pro/gridea-pro/issues/118)。
 
-**模型服务**：内置免费模型（每日 20 次），无需配置 API Key；也可接入 OpenAI、Anthropic、Gemini、DeepSeek、Kimi、Qwen、GLM、豆包、Mistral、xAI、OpenRouter、TrustedRouter 或自定义的 OpenAI 兼容服务。
+**模型服务**：内置免费模型（每日 20 次），无需配置 API Key；也可接入 OpenAI、Anthropic、Gemini、DeepSeek、Kimi、Qwen、GLM、豆包、Mistral、xAI、OpenRouter 或自定义的 OpenAI 兼容服务。
 
 ### PWA 与多语言
 
