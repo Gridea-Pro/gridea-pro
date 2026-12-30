@@ -1,7 +1,7 @@
 <template>
     <Sheet v-model:open="openModel">
         <SheetContent side="right" class="w-screen max-w-4xl sm:max-w-4xl p-0">
-            <div class="flex h-full flex-col overflow-y-scroll bg-background py-6 shadow-xl">
+            <div class="preview-scroll flex h-full flex-col overflow-y-auto bg-background py-6 shadow-xl">
                 <div class="px-4 sm:px-6">
                     <div class="flex items-start justify-between">
                         <SheetTitle class="text-lg font-medium text-foreground"></SheetTitle>
@@ -62,6 +62,49 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <style lang="less" scoped>
+/* 覆写 App.vue 全局隐藏滚动条规则，为预览抽屉提供与编辑器一致的轻量细滚动条 */
+.preview-scroll {
+    scrollbar-gutter: stable;
+
+    &::-webkit-scrollbar {
+        display: block;
+        width: 10px;
+        height: 10px;
+    }
+
+    &::-webkit-scrollbar-track,
+    &::-webkit-scrollbar-track-piece {
+        display: block;
+        background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        display: block;
+        min-height: 36px;
+        border-radius: 9999px;
+        border: 2px solid transparent;
+        background-color: color-mix(in srgb, var(--muted-foreground) 28%, transparent);
+        background-clip: content-box;
+    }
+
+    &::-webkit-scrollbar-thumb:hover {
+        background-color: color-mix(in srgb, var(--muted-foreground) 48%, transparent);
+    }
+
+    &::-webkit-scrollbar-thumb:active {
+        background-color: color-mix(in srgb, var(--muted-foreground) 65%, transparent);
+    }
+
+    &::-webkit-scrollbar-button {
+        display: none;
+    }
+
+    &::-webkit-scrollbar-corner {
+        display: block;
+        background: transparent;
+    }
+}
+
 .preview-title {
     font-size: 24px;
     font-weight: bold;
