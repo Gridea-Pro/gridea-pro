@@ -753,6 +753,7 @@
     }
   },
   "editor": {
+    "preview": "プレビュー",
     "copyHtmlSuccess": "HTML をコピーしました",
     "copyHtmlFailed": "HTML のコピーに失敗しました",
     "serializeFailed": "コンテンツのシリアライズに失敗しました。直前の正常な内容を保持しています。",

@@ -753,6 +753,7 @@
     }
   },
   "editor": {
+    "preview": "Vista previa",
     "copyHtmlSuccess": "HTML copiado",
     "copyHtmlFailed": "Error al copiar HTML",
     "serializeFailed": "Error al serializar el contenido; se mantuvo la última versión válida.",

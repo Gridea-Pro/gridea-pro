@@ -96,9 +96,22 @@
     <div class="tb-sep" />
 
     <div class="tb-group">
-      <ToolbarButton :title="t('editor.rich')" :active="mode === 'rich'" @click="emit('update:mode', 'rich')"><Eye /></ToolbarButton>
+      <ToolbarButton :title="t('editor.rich')" :active="mode === 'rich'" @click="emit('update:mode', 'rich')"><FileTypography /></ToolbarButton>
       <ToolbarButton :title="t('editor.source')" :active="mode === 'source'" @click="emit('update:mode', 'source')"><FileCode2 /></ToolbarButton>
     </div>
+
+    <template v-if="showPreview">
+      <div class="tb-sep" />
+      <div class="tb-group">
+        <ToolbarButton
+          :title="t('editor.preview')"
+          :active="previewActive"
+          @click="emit('preview')"
+        >
+          <Eye />
+        </ToolbarButton>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -128,7 +141,7 @@ import {
   IconAlignLeft as AlignLeft, IconAlignCenter as AlignCenter, IconAlignRight as AlignRight,
   IconLink as LinkIcon, IconPhoto as ImageIcon, IconTable as TableIcon,
   IconSparkles as Sparkles, IconEye as Eye, IconFileCode as FileCode2,
-  IconDots as Dots, IconFileDescription as FileDescription,
+  IconFileTypography as FileTypography, IconDots as Dots, IconFileDescription as FileDescription,
 } from '@tabler/icons-vue'
 
 const isMac = /mac/i.test(navigator.platform)
@@ -139,6 +152,10 @@ const props = defineProps<{
   mode: EditorMode
   /** 源码栏 API：mode==='source' 时命令分发到 CodeMirror 而非隐藏的 Tiptap */
   source?: SourcePaneApi | null
+  /** 是否显示文章预览按钮（仅文章编辑页启用） */
+  showPreview?: boolean
+  /** 预览抽屉当前是否处于打开状态 */
+  previewActive?: boolean
 }>()
 const emit = defineEmits<{
   link: []
@@ -149,6 +166,7 @@ const emit = defineEmits<{
   highlight: [color: string | null]
   emoji: [emoji: string]
   'update:mode': [mode: EditorMode]
+  preview: []
 }>()
 
 const { t } = useI18n()

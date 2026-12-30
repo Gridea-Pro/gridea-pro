@@ -4,6 +4,8 @@
       :editor="editor"
       :mode="mode"
       :source="sourceApi"
+      :show-preview="isPostPage"
+      :preview-active="previewOpen"
       @link="openLink"
       @image="imageOpen = true"
       @color="onColorSelect"
@@ -12,6 +14,7 @@
       @polish="polishSelection"
       @summary="openSummary"
       @update:mode="setMode"
+      @preview="previewOpen = !previewOpen"
     />
 
     <!-- 工具栏固定在顶部；标题/摘要/正文在下方区域滚动（贴合 editor-vue 母版布局） -->
@@ -72,7 +75,7 @@
     >
       <IconKeyboard class="h-[18px] w-[18px]" />
     </button>
-    <ShortcutsPanel :open="shortcutsOpen" @close="shortcutsOpen = false" />
+    <ShortcutsPanel :open="shortcutsOpen" :show-preview="isPostPage" @close="shortcutsOpen = false" />
   </div>
 </template>
 
@@ -117,6 +120,7 @@ const props = withDefaults(defineProps<{ isPostPage?: boolean; placeholder?: str
 })
 
 const model = defineModel<string>('value', { required: true })
+const previewOpen = defineModel<boolean>('previewOpen', { default: false })
 const emit = defineEmits<{ keydown: [e: KeyboardEvent]; focus: [] }>()
 
 const mode = ref<EditorMode>('rich')
