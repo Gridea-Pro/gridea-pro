@@ -64,7 +64,10 @@ export interface ArticleFormState {
     deleteFileName: string
 }
 
-export function useArticleForm(articleFileName: () => string) {
+export function useArticleForm(
+    articleFileName: () => string,
+    initialHideInList?: () => boolean,
+) {
     const { t } = useI18n()
     const siteStore = useSiteStore()
     const { getFeaturePreviewUrl, getImageUrl } = useArticleImageUrl()
@@ -92,7 +95,6 @@ export function useArticleForm(articleFileName: () => string) {
 
     // ── 编辑状态追踪 ──────────────────────────────────────
 
-    let currentPostIndex = -1
     let originalFileName = ''
     let fileNameChanged = false
 
@@ -263,14 +265,14 @@ export function useArticleForm(articleFileName: () => string) {
         const fileName = articleFileName()
         previewTimestamp.value = Date.now()
         formInitialized = false
+        originalFileName = ''
 
         if (fileName) {
             fileNameChanged = true
-            currentPostIndex = siteStore.posts.findIndex(
+            const currentPost = siteStore.posts.find(
                 (item: IPost) => item.fileName === fileName,
             )
-            if (currentPostIndex !== -1) {
-                const currentPost = siteStore.posts[currentPostIndex]
+            if (currentPost) {
                 originalFileName = currentPost.fileName
 
                 form.id = currentPost.id || generateId()
@@ -335,10 +337,13 @@ export function useArticleForm(articleFileName: () => string) {
                     form.featureImagePath = ''
                 }
             }
-        } else if (
-            siteStore.site.themeConfig.postUrlFormat === UrlFormats.ShortId
-        ) {
-            form.fileName = generateId()
+        } else {
+            if (initialHideInList?.()) {
+                form.hideInList = true
+            }
+            if (siteStore.site.themeConfig.postUrlFormat === UrlFormats.ShortId) {
+                form.fileName = generateId()
+            }
         }
     }
 
@@ -369,26 +374,12 @@ export function useArticleForm(articleFileName: () => string) {
     }
 
     const checkArticleUrlValid = (): boolean => {
-        const restPosts = JSON.parse(JSON.stringify(siteStore.posts))
-        const foundPostIndex = restPosts.findIndex(
-            (post: IPost) => post.fileName === form.fileName,
-        )
-
-        if (foundPostIndex !== -1) {
-            if (currentPostIndex === -1) {
-                return false
-            }
-            restPosts.splice(currentPostIndex, 1)
-            const index = restPosts.findIndex(
-                (post: IPost) => post.fileName === form.fileName,
-            )
-            if (index !== -1) {
-                return false
-            }
-        }
-
-        currentPostIndex = currentPostIndex === -1 ? 0 : currentPostIndex
-        return true
+        const normalizedTarget = form.fileName.toLowerCase()
+        const normalizedOriginal = originalFileName.toLowerCase()
+        return !siteStore.posts.some((post: IPost) => {
+            const existing = post.fileName.toLowerCase()
+            return existing === normalizedTarget && existing !== normalizedOriginal
+        })
     }
 
     // ── formatForm → facade.PostForm ──────────────────────
@@ -407,9 +398,12 @@ export function useArticleForm(articleFileName: () => string) {
             return
         }
 
-        if (form.fileName.toLowerCase() !== originalFileName.toLowerCase()) {
-            form.deleteFileName = originalFileName
-        }
+        // 不回写响应式 form.deleteFileName，避免额外触发深度 watch 导致保存后再次标脏
+        const deleteFileName =
+            originalFileName &&
+            form.fileName !== originalFileName
+                ? originalFileName
+                : ''
 
         console.log('Format form data', JSON.parse(JSON.stringify(form)))
         const rawForm = toRaw(form)
@@ -446,7 +440,7 @@ export function useArticleForm(articleFileName: () => string) {
                 !rawForm.featureImage.path && rawForm.featureImagePath
                     ? rawForm.featureImagePath || ''
                     : '',
-            deleteFileName: rawForm.deleteFileName || '',
+            deleteFileName,
             tagIds: [],
         }
 
@@ -455,10 +449,24 @@ export function useArticleForm(articleFileName: () => string) {
 
     // ── 保存状态更新 ──────────────────────────────────────
 
-    const updateArticleSavedStatus = () => {
-        articleStatusTip.value = `${t('common.saved')} ${dayjs().format('HH:mm:ss')}`
-        changedAfterLastSave.value = false
+    const updateArticleSavedStatus = (
+        options: { savedFileName?: string; markClean?: boolean } = {},
+    ) => {
+        const { savedFileName, markClean = true } = options
+        if (savedFileName) {
+            originalFileName = savedFileName
+        } else if (form.fileName) {
+            originalFileName = form.fileName
+        }
+        articleStatusTip.value = markClean ? `${t('common.saved')} ${dayjs().format('HH:mm:ss')}` : ''
+        if (markClean) {
+            changedAfterLastSave.value = false
+        }
     }
+
+    watch(changedAfterLastSave, (dirty) => {
+        if (dirty) articleStatusTip.value = ''
+    }, { flush: 'sync' })
 
     // 监听 posts 变化，防止进入编辑器时数据还没从后端推送过来（Wails 异步推送）
     watch(() => siteStore.posts, () => {

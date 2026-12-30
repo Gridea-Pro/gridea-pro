@@ -412,9 +412,18 @@ import { useMemoStore } from '@/stores/memo'
 import { useSiteStore } from '@/stores/site'
 import AppSystem from '@/views/preferences/index.vue'
 import { Button } from '@/components/ui/button'
-import { EventsEmit, EventsOn, BrowserOpenURL } from '@/wailsjs/runtime'
+import {
+  EventsEmit,
+  EventsOn,
+  BrowserOpenURL,
+  WindowFullscreen,
+  WindowUnfullscreen,
+  WindowIsFullscreen,
+} from '@/wailsjs/runtime'
 import { LoadSite } from '@/wailsjs/go/app/App'
 import { waitForWailsRuntime } from '@/helpers/wailsRuntime'
+import { isMacPlatform } from '@/helpers/shortcuts'
+import { useShortcuts } from '@/composables/useShortcuts'
 import { DeployToGit, CancelDeploy } from '@/wailsjs/go/facade/DeployFacade'
 import {
   CheckUpdate,
@@ -829,12 +838,167 @@ const openPreferences = () => {
   EventsEmit('show-preferences')
 }
 
+const openNewPost = () => {
+  router.push('/articles?action=new')
+}
+
+const openNewPage = () => {
+  router.push('/articles?action=new-page')
+}
+
+const toggleSidebar = () => {
+  sidebarVisible.value = !sidebarVisible.value
+}
+
+const zoomReset = () => {
+  document.body.style.zoom = '1'
+}
+
+const zoomIn = () => {
+  const current = parseFloat((document.body.style as any).zoom || '1')
+  ;(document.body.style as any).zoom = String(Math.min(current + 0.1, 2.0))
+}
+
+const zoomOut = () => {
+  const current = parseFloat((document.body.style as any).zoom || '1')
+  ;(document.body.style as any).zoom = String(Math.max(current - 0.1, 0.5))
+}
+
+const toggleFullscreen = async () => {
+  try {
+    const isFull = await WindowIsFullscreen()
+    if (isFull) {
+      WindowUnfullscreen()
+    } else {
+      WindowFullscreen()
+    }
+  } catch {
+    // 非 Wails 环境下忽略
+  }
+}
+
+// ─── 全局快捷键统一注册 ───
+// Windows/Linux 使用 Frameless 窗口无原生菜单，通过此注册表统一分发；
+// macOS 原生菜单已接管的项目带 nativeMenuOwned 标记，避免与原生菜单双重触发。
+const noDialog = () => !systemModalVisible.value && !updateModalVisible.value && !logModalVisible.value &&
+  !document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [aria-modal="true"]')
+const dispatchCommand = useShortcuts([
+  {
+    id: 'global:new-post',
+    keys: 'Mod+N',
+    scope: 'global',
+    disableInEditor: true,
+    nativeMenuOwned: true,
+    when: noDialog,
+    handler: openNewPost,
+  },
+  {
+    id: 'global:new-page',
+    keys: 'Mod+Shift+N',
+    scope: 'global',
+    disableInEditor: true,
+    nativeMenuOwned: true,
+    when: noDialog,
+    handler: openNewPage,
+  },
+  {
+    id: 'global:toggle-sidebar',
+    keys: 'Mod+\\',
+    scope: 'global',
+    allowInEditable: true,
+    disableInEditor: true,
+    nativeMenuOwned: true,
+    handler: toggleSidebar,
+  },
+  {
+    id: 'global:preferences',
+    keys: 'Mod+,',
+    scope: 'global',
+    disableInEditor: true,
+    allowInEditable: true,
+    handler: openPreferences,
+  },
+  {
+    id: 'global:zoom-reset',
+    keys: 'Mod+0',
+    scope: 'global',
+    allowInEditable: true,
+    nativeMenuOwned: true,
+    handler: zoomReset,
+  },
+  {
+    id: 'global:zoom-in',
+    keys: ['Mod+=', 'Mod++'],
+    scope: 'global',
+    allowInEditable: true,
+    nativeMenuOwned: true,
+    handler: zoomIn,
+  },
+  {
+    id: 'global:zoom-out',
+    keys: 'Mod+-',
+    scope: 'global',
+    allowInEditable: true,
+    nativeMenuOwned: true,
+    handler: zoomOut,
+  },
+  {
+    id: 'global:preview-site',
+    keys: 'Mod+R',
+    scope: 'global',
+    allowInEditable: true,
+    nativeMenuOwned: true,
+    handler: preview,
+  },
+  {
+    id: 'global:deploy-site',
+    keys: 'Mod+Shift+D',
+    scope: 'global',
+    disableInEditor: true,
+    nativeMenuOwned: true,
+    when: noDialog,
+    handler: publish,
+  },
+  {
+    id: 'global:fullscreen',
+    keys: 'F11',
+    scope: 'global',
+    allowInEditable: true,
+    nativeMenuOwned: true,
+    when: () => !isMacPlatform(),
+    handler: () => {
+      void toggleFullscreen()
+    },
+  },
+  // 非编辑态抑制 WebView2 默认的「保存网页 / 打印」弹窗，与 macOS 菜单空操作保持一致
+  {
+    id: 'global:suppress-browser-save',
+    keys: 'Mod+S',
+    scope: 'global',
+    allowInEditable: true,
+    disableInEditor: true,
+    nativeMenuOwned: true,
+    handler: () => {},
+  },
+  {
+    id: 'global:suppress-browser-print',
+    keys: 'Mod+P',
+    scope: 'global',
+    allowInEditable: true,
+    disableInEditor: true,
+    nativeMenuOwned: true,
+    handler: () => {},
+  },
+])
+
 let commentInterval: ReturnType<typeof setInterval> | null = null
 let updateInterval: ReturnType<typeof setInterval> | null = null
 let unmounted = false
+const menuCleanup: Array<() => void> = []
 
 onUnmounted(() => {
   unmounted = true
+  menuCleanup.forEach(dispose => dispose())
   if (commentInterval) clearInterval(commentInterval)
   if (updateInterval) clearInterval(updateInterval)
 })
@@ -877,15 +1041,16 @@ onMounted(async () => {
   // ─── 原生菜单事件监听 ───
 
   // 文件菜单
-  EventsOn('menu:new-post', () => {
-    router.push('/articles?action=new')
-  })
-  EventsOn('menu:new-page', () => {
-    router.push('/articles?action=new-page')
-  })
-  EventsOn('menu:save', () => {
-    EventsEmit('editor:save')
-  })
+  for (const [event, command] of Object.entries({
+    'menu:new-post': 'global:new-post',
+    'menu:new-page': 'global:new-page',
+    'menu:save': 'editor:save',
+    'menu:toggle-preview': 'editor:toggle-preview',
+    'menu:toggle-sidebar': 'global:toggle-sidebar',
+    'publish-site': 'global:deploy-site',
+  })) {
+    menuCleanup.push(EventsOn(event, () => dispatchCommand(command)))
+  }
   EventsOn('menu:import', () => {
     console.log('[Menu] Import - TODO: 待实现')
   })
@@ -899,23 +1064,9 @@ onMounted(async () => {
   })
 
   // 视图菜单
-  EventsOn('menu:toggle-sidebar', () => {
-    sidebarVisible.value = !sidebarVisible.value
-  })
-  EventsOn('menu:toggle-preview', () => {
-    EventsEmit('editor:toggle-preview')
-  })
-  EventsOn('menu:zoom-reset', () => {
-    document.body.style.zoom = '1'
-  })
-  EventsOn('menu:zoom-in', () => {
-    const current = parseFloat((document.body.style as any).zoom || '1')
-      ; (document.body.style as any).zoom = String(Math.min(current + 0.1, 2.0))
-  })
-  EventsOn('menu:zoom-out', () => {
-    const current = parseFloat((document.body.style as any).zoom || '1')
-      ; (document.body.style as any).zoom = String(Math.max(current - 0.1, 0.5))
-  })
+  EventsOn('menu:zoom-reset', zoomReset)
+  EventsOn('menu:zoom-in', zoomIn)
+  EventsOn('menu:zoom-out', zoomOut)
 
   // 主题菜单
   EventsOn('menu:navigate', (path: string) => {
@@ -943,11 +1094,6 @@ onMounted(async () => {
   EventsOn('update:error', (payload: any) => {
     updateState.value = 'error'
     updateErrorKind.value = payload?.kind || 'unknown'
-  })
-
-  // 原生菜单调用部署
-  EventsOn('publish-site', () => {
-    publish()
   })
 
   // 初次加载直接走 Go RPC 拉取，避免一次性事件 app-ready 与后端 Startup / 运行时注入竞态丢包
