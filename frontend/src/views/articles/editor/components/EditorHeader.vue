@@ -1,7 +1,7 @@
 <template>
     <!-- Top Header Bar -->
-    <div ref="pageTitle" class="page-title">
-        <div class="flex justify-end gap-2">
+    <div ref="pageTitle" class="page-title flex justify-end select-none">
+        <div class="page-title-actions flex items-center gap-2">
             <Button
 variant="ghost" size="sm"
                 class="rounded-full text-muted-foreground hover:bg-primary/10 hover:text-foreground h-8 w-12 p-0"
@@ -59,4 +59,10 @@ defineEmits<{
     --wails-draggable: drag;
 }
 
+/* 按钮区显式退出 Wails 拖拽热区，避免点按时的微小位移触发原生窗口拖拽而吞掉 click；
+   容器仅包裹右侧按钮组而非整行，保留左侧空白顶栏的窗口拖拽能力。 */
+.page-title-actions {
+    --wails-draggable: no-drag;
+    -webkit-app-region: no-drag;
+}
 </style>
